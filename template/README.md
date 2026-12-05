@@ -82,7 +82,7 @@ run **before** the deploy, so new code never meets an old schema.
 | `src/config.ts` | **Everything site-specific**: name, URL, language, time zone, OGP image, which auth adapter, Bluesky |
 | `src/index.ts` | The Worker entry point. Two lines, unless you add a scheduled backup |
 | `public/` | Files served at the site root (`favicon.ico`, `ogp.png`, …). Create it if you need it, and list the names in `assets` in `src/config.ts` |
-| `wrangler.jsonc` | Bindings, the assets directory, and the Text rule the theme's CSS needs |
+| `wrangler.jsonc` | Bindings and the assets directory |
 | `.dev.vars.example` | The secrets this blog takes. Also what the *Deploy to Cloudflare* screen asks for |
 
 `npm run build` merges `public/` and lily's prebuilt admin UI into `dist/`, which is what

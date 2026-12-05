@@ -17,7 +17,7 @@ import type { SiteConfig } from '../core/config.ts';
 import type { Theme } from '../core/theme.ts';
 import { indexPage, notFoundPage, postPage, tagPage } from './pages.ts';
 import { textForSite, type Text } from './text.ts';
-import style from './style.css';
+import style from './style.ts';
 
 export type { Text } from './text.ts';
 

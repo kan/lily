@@ -115,6 +115,11 @@ describe('標準テーマ', () => {
   it('配るスタイルシートは 1 本で、外部へ取りに行かない', async () => {
     const css = await (await getRoot('/styles.css')).text();
     expect(css.length).toBeGreaterThan(0);
+    // **先頭から末尾まで届いていること。** CSS は `style.ts` のテンプレート文字列なので、
+    // 途中に入ったバッククォートや `${` で切れたり化けたりしても型検査は通りうる。
+    // 先頭の `:root` と、ファイルの最後の節で挟んで見る
+    expect(css).toContain('color-scheme: dark;');
+    expect(css.trimEnd()).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*body, a, \.theme-toggle \{ transition: none; \}\s*\}$/);
     // **npm で配るテーマが第三者へリクエストを出さない。** 利用側の CSP と
     // プライバシー方針を勝手に決めることになる。
     expect(css).not.toContain('@import');

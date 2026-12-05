@@ -22,8 +22,17 @@ could reach the admin UI until they implemented it. The admin UI is served by co
 same reason.
 
 Write your own by copying `src/theme/` — four functions and one stylesheet is little enough
-that copying beats configuring. What the default theme guarantees, and what yours should keep
-if you want the same properties:
+that copying beats configuring.
+
+**The stylesheet is a plain string exported from TypeScript** (`src/theme/style.ts`), not an
+imported `.css` file. Turning a `.css` import into a string takes a different setting in every
+bundler: wrangler needs a `Text` rule, and Vite (`@cloudflare/vite-plugin`) ignores those
+rules and fails with "`default` is not exported". A string in a `.ts` file builds the same
+way under both, with nothing in your config. Keep yours that way, or set up your bundler
+for the `.css` import yourself.
+
+What the default theme guarantees, and what yours should keep if you want the same
+properties:
 
 - Name, description, author, language, time zone, OGP image and tab icon all come from
   `SiteConfig`.

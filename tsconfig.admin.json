@@ -6,7 +6,10 @@
     "module": "ESNext",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "skipLibCheck": true,
-    "types": ["./worker-configuration.d.ts"],
+    // `vite/client` は `.css` などの import の型。管理画面を組むのは Vite なので、
+    // Vite の扱いに合わせる（以前は wrangler の `rules` から `wrangler types` が
+    // `*.css` の宣言を作っていたが、issue #82 で `rules` を外した）
+    "types": ["./worker-configuration.d.ts", "vite/client"],
 
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,

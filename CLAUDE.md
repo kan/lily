@@ -417,8 +417,12 @@ ruleset `protect-main` が PR と required check を強制する（「リポジ�
 
 - **`exports` が指すのは `dist/lib`。** `file:` で参照している利用側から見ると、
   `src/` を直しただけでは 1 バイトも届かない。往復するなら `npm run build:lib:watch` を
-  併走させる。**`tsc --watch` は `.css` を見ない**ので、標準テーマの `style.css` を
-  直したときだけ `npm run build:lib` を回す
+  併走させる
+- **標準テーマの CSS は `src/theme/style.ts` の文字列。`.css` に戻さない**（issue #82）。
+  `.css` の import は bundler ごとに設定が要り（wrangler は `rules` の Text、
+  `@cloudflare/vite-plugin` は `rules` を読まず止まる）、利用側に書かせることになる。
+  `String.raw` のテンプレートなので、**CSS のコメントにもバッククォートと `${` を
+  書かない**（識別子は `"` で囲む）
 - **ビルドしていないと vitest が動かない**（テスト用 `wrangler.jsonc` の
   `assets.directory` が `dist/` を指す）。`pretest` が作るのは `dist/admin` と
   テスト用の静的アセットだけで、**`dist/lib` は作らない**（テストは `src/` を直接読む）
@@ -460,7 +464,8 @@ ruleset `protect-main` が PR と required check を強制する（「リポジ�
   表は言語ごとに同じ型なので、片方だけ足すとコンパイルが通らない
 - **route 名の正は `src/core/routes/fixed.ts`。** ルータ・URL 生成・予約語の 3 者が
   ここを見る。手で並べ直さない
-- `wrangler.jsonc` の `rules` に `fallthrough` を付ける（付けないと既定ルールが全部消える）
+- `wrangler.jsonc` に `rules` を足すときは `fallthrough` を付ける（付けないと既定ルールが全部消える）。
+  今は lily にも雛形にも `rules` は無い（標準テーマの CSS は `style.ts`）
 - `wrangler r2 object` 系はローカルの模擬ストレージが既定。本物を見るには `--remote`
 
 ## 外せない 3 点

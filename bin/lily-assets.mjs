@@ -5,8 +5,11 @@
  *   lily-assets <出力先> [コピー元...]
  *   lily-assets dist public
  *
- * `wrangler.jsonc` の `assets.directory` はプロジェクトに 1 つしか持てないので、
- * **利用側の静的ファイルと lily が同梱する管理画面をここで合流させる。**
+ * 静的アセットのディレクトリはプロジェクトに 1 つしか持てないので、
+ * **利用側の静的ファイルと lily が同梱する管理画面をここで合流させる。** 出力先は
+ * wrangler の構成なら `wrangler.jsonc` の `assets.directory`、Vite
+ * （`@cloudflare/vite-plugin`）の構成なら `publicDir` にする（vite-plugin は
+ * `assets.directory` を読まない。kan/fushihara.net#69 で確かめた）。
  *
  * **これを lily が配るのは、場所を知っているのが lily だからである。** 管理画面の
  * ビルド成果物は `dist/admin`、ビルドできているかの判定は `index.html` の有無、
@@ -17,7 +20,7 @@
  * 利用側に Vue のツールチェインは要らない。
  */
 import { cp, mkdir, rm, stat } from 'node:fs/promises';
-import { join, relative, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { failWith, message, packageRoot } from './util.mjs';
 
@@ -33,6 +36,16 @@ const outDir = resolve(process.cwd(), out);
 const inside = relative(process.cwd(), outDir);
 if (inside === '' || inside.startsWith('..')) {
   fail(`the output directory is not inside the working directory: ${outDir}`);
+}
+// **出力先とコピー元が重なったら止める。** 出力先を先に消すので、Vite の既定の
+// `publicDir`（`public`）に合わせて `lily-assets public public` と打つと、コピー元の
+// `public/` が消えたうえで「no public directory, skipped」で成功してしまう。
+// 片方がもう片方の中にあるときも、消すかコピーが自分自身へ入る
+for (const source of sources) {
+  const from = resolve(process.cwd(), source);
+  if (contains(from, outDir) || contains(outDir, from)) {
+    fail(`the output directory ${outDir} overlaps the source ${from}; use a separate directory`);
+  }
 }
 
 await checkAdmin();
@@ -107,6 +120,12 @@ async function statOrNull(path) {
 
 async function exists(path) {
   return (await statOrNull(path)) !== null;
+}
+
+/** `child` が `parent` そのものか、その中にあるか。どちらも絶対パス。 */
+function contains(parent, child) {
+  const path = relative(parent, child);
+  return path === '' || !(path.startsWith('..') || isAbsolute(path));
 }
 
 async function isDirectory(path) {

@@ -24,14 +24,16 @@ npm run db:migrate:local  # apply the migrations to the local D1 used by tests
 | | What | With |
 |---|---|---|
 | `build:admin` | The admin UI (Vue) into `dist/admin` | vite |
-| `build:lib` | The CMS itself into `dist/lib` (`.js` + `.d.ts` + the default theme's `.css`) | `tsc -p tsconfig.build.json` + `scripts/copy-lib-assets.mjs` |
+| `build:lib` | The CMS itself into `dist/lib` (`.js` + `.d.ts`) | `tsc -p tsconfig.build.json` |
 
 ## Things that will bite you
 
 **`exports` points at `dist/lib`.** From a consumer linked with `file:`, editing `src/` sends
-them nothing at all. While going back and forth, run `npm run build:lib:watch` alongside —
-and note that `tsc --watch` ignores `.css`, so editing the default theme's `style.css` needs
-a plain `npm run build:lib`.
+them nothing at all. While going back and forth, run `npm run build:lib:watch` alongside.
+
+**The default theme's CSS is a string in `src/theme/style.ts`, not a `.css` file** (why: the
+comment at its top). **A backtick or `${` ends the string**, so quote identifiers in its CSS
+comments with `"`.
 
 **Vitest does not run without a build**, because the test `wrangler.jsonc` points
 `assets.directory` at `dist/`. `npm test` handles it through `pretest`, which builds
@@ -81,8 +83,8 @@ src/
               UI do, passing in the configured timeZone
   theme/      The default theme. A Theme implementation with no site-specific value
   admin/      The Vue admin UI. Built separately (vite) into dist/admin
-scripts/      **None of these ship.** test-assets.mjs (test images), clean-lib.mjs /
-              copy-lib-assets.mjs (cleaning dist/lib and carrying the .css),
+scripts/      **None of these ship.** test-assets.mjs (test images), clean-lib.mjs
+              (cleaning dist/lib before tsc writes it),
               check-fresh.mjs (is dist/lib older than src? consumers call it),
               tagpr/ (the release scripts; a subtree of kan/tagpr-scripts)
 test/         Vitest. Must pass knowing nothing about any consumer

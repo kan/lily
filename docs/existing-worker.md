@@ -19,10 +19,7 @@ npm install @kanf/lily
   }],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "my-blog-media" }],
   // Where the admin UI and your static assets are served from.
-  "assets": { "binding": "ASSETS", "directory": "./dist", "run_worker_first": true },
-  // Theme CSS is bundled as a string. **Keep `fallthrough`** — without it, wrangler's
-  // default rules are disabled wholesale.
-  "rules": [{ "type": "Text", "globs": ["**/*.css"], "fallthrough": true }]
+  "assets": { "binding": "ASSETS", "directory": "./dist", "run_worker_first": true }
 }
 ```
 
@@ -32,6 +29,17 @@ with your own static files is one command, which comes with the package:
 ```jsonc
 // package.json — puts public/ and lily's admin UI into dist/
 "build": "lily-assets dist public"
+```
+
+With Vite (`@cloudflare/vite-plugin`), which does not read `assets.directory`, write the
+merged files to a directory of their own and make that Vite's `publicDir`; Vite copies it
+into the build output. **Not `public`** (Vite's default `publicDir`, and where your own files
+are) **and not Vite's `outDir`** (`dist`): `lily-assets` empties its output first, and
+refuses an output that overlaps a source.
+
+```ts
+// vite.config.ts, with "build": "lily-assets .lily-public public && vite build"
+export default defineConfig({ publicDir: '.lily-public', plugins: [cloudflare()] });
 ```
 
 `lily-assets` lives in lily because lily is what knows where its admin build is, whether that

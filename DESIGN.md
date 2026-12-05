@@ -29,8 +29,16 @@ lily を**パッケージ解決だけで**参照していた（`require.resolve`
 `node_modules/@kanf/lily/...`）。移すのに要ったのは、`file:../lily` を `^0.1.0` に
 変える 1 行と、向こうの CI からビルド順序を消すことだけ。
 
-- **配る形。** `tsconfig.build.json` が `dist/lib` へ emit し、`scripts/copy-lib-assets.mjs`
-  が `tsc` の運ばない `.css` を隣へ置く。`exports` は `dist/lib` を指す
+- **配る形。** `tsconfig.build.json` が `dist/lib` へ emit する。`exports` は `dist/lib` を指す
+- **標準テーマの CSS は `.css` ではなく `src/theme/style.ts` の文字列で持つ**（issue #82）。
+  以前は `.css` を `scripts/copy-lib-assets.mjs` で `dist/lib` へ運び、利用側の
+  `wrangler.jsonc` の `rules`（Text）で文字列にしていた。`@cloudflare/vite-plugin` は
+  `rules` を読まず、`.css` を CSS の処理に回すので、`default` が無いと言って止まる
+  （kan/fushihara.net#69）。`?raw` は Vite でしか通じない。普通の JS の文字列なら
+  どちらの bundler でも通り、利用側の `rules` も、`.css` を運ぶ手も、`tsc --watch` が
+  `.css` を見ない穴も消える。ビルドで `.css` から `.css.js` を作る案もあったが、
+  テスト（`src/` を直に読む）にも同じ変換が要るので採らなかった。失うのはエディタの
+  CSS の支援だけ
 - ライセンスは **ISC**（[`LICENSE`](./LICENSE)）。MIT を短くした OSI 承認のもので、
   npm 自身が使っている
 - publish は**タグ（`v*`）で CI から**（`.github/workflows/publish.yml`）。

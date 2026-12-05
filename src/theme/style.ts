@@ -1,10 +1,24 @@
-/* 標準テーマの見た目。**このファイル 1 枚で完結する。**
+/**
+ * 標準テーマのスタイルシート。**`defaultTheme.stylesheet` がこの文字列を配る。**
+ *
+ * **`.css` ではなく TS の文字列で持つ**（issue #82）。`.css` を import すると、
+ * 文字列にする手が bundler ごとに違う ―― wrangler は `rules` の Text、Vite
+ * （`@cloudflare/vite-plugin`）は `rules` を読まず CSS の処理に回して default export が
+ * 無いと落ちる。`?raw` は Vite でしか通じない。普通の JS の文字列なら、どちらの
+ * bundler でも利用側に設定を書かせずに通る。`tsc` がそのまま `dist/lib` へ出すので、
+ * `.css` を運ぶ手も、`tsc --watch` が `.css` を見ない穴も無くなる。
+ *
+ * `String.raw` なので、CSS のエスケープ（`content: "\201C"` など）はそのまま届く。
+ * **バッククォートと `${` だけは書けない**（文字列が閉じる / 埋め込みになる）。CSS の
+ * コメントで識別子を囲むときも、バッククォートではなく `"` を使う。
+ */
+export default String.raw`/* 標準テーマの見た目。**このファイル 1 枚で完結する。**
  *
  * lily は npm で配られるので、配信するサイトのトークン (fushihara.net の
- * `shared/tokens.css` のようなもの) を読むことはできない。色もフォントもここに置く。
+ * "shared/tokens.css" のようなもの) を読むことはできない。色もフォントもここに置く。
  *
- * 色は `light-dark(ライト値, ダーク値)` で 1 回だけ書く。どちらが使われるかは
- * `color-scheme` が決めるので、2 つのパレットがずれようがない。 */
+ * 色は "light-dark(ライト値, ダーク値)" で 1 回だけ書く。どちらが使われるかは
+ * "color-scheme" が決めるので、2 つのパレットがずれようがない。 */
 :root {
   /* 既定はダーク。JS 無しでも OS 設定に従い、明示的な [data-theme] が両方に勝つ。 */
   color-scheme: dark;
@@ -261,7 +275,7 @@ a.tag:hover {
 
 /* === Link card ===
  *
- * 貼った URL を題・説明・サムネのブロックで出す (`core/link-card.ts`)。本文には
+ * 貼った URL を題・説明・サムネのブロックで出す ("core/link-card.ts")。本文には
  * 生 HTML で入るので、ここが当たらない環境 (フィードのリーダー) では素の
  * リンクとして上から絵・題・説明・出典と読める。**その順序を CSS で入れ替えない。** */
 .prose .link-card {
@@ -327,7 +341,7 @@ a.tag:hover {
 
 /* GitHub のカードだけサムネが owner のアバター。正方形なので、横長の枠に入れると
    顔の上下が切れる。**幅も伸ばさない** (潰れる幅で縦積みになっても、アバターが
-   カード幅いっぱいに広がるのはただの間延び)。上の `width: 100%` より詳細度が
+   カード幅いっぱいに広がるのはただの間延び)。上の "width: 100%" より詳細度が
    高いので、メディアクエリの中で書き直す必要はない。 */
 .prose .link-card-github .link-card-thumb {
   width: 4rem;
@@ -413,3 +427,4 @@ a.tag:hover {
 @media (prefers-reduced-motion: reduce) {
   body, a, .theme-toggle { transition: none; }
 }
+`;
