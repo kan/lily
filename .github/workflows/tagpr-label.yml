@@ -5,10 +5,13 @@ name: tagpr-label
 # 作り直さずにマージすると、ラベルの版ではなく前の版が出る（CLAUDE.md「リリース手順」）。
 #
 # 中身は kan/tagpr-scripts の共通の workflow。動きは tagpr-scripts の README の
-# 「The tagpr workflow」。何も checkout しないので、`pull_request_target` でも PR のコードは
-# 走らない
+# 「The tagpr workflow」。何も checkout しないので、PR のコードは走らない
+#
+# **`pull_request_target` に戻さない**（issue #81、kan/tagpr-scripts#18）。GitHub は 2026-12-02
+# から public repo の `pull_request_target` を既定のポリシーで止め、run は `startup_failure` に
+# なる。共通の workflow も `pull_request` 以外の起動では落ちる
 on:
-  pull_request_target:
+  pull_request:
     types: [labeled, unlabeled]
 
 permissions: {}
@@ -17,7 +20,7 @@ jobs:
   rebuild:
     # **SHA は `scripts/tagpr/` に取り込んだ tagpr-scripts の commit にする。** tagpr.yml の
     # 呼ぶ行と同じ。食い違いは ci.yml の `verify-subtree.mjs` が落とす
-    uses: kan/tagpr-scripts/.github/workflows/tagpr-label.yml@3fb536bb107b6b08940ee49f0a8d5a69e68df211
+    uses: kan/tagpr-scripts/.github/workflows/tagpr-label.yml@be6095beb0c6fe918900c5e1d38f2309e0b94268
     permissions:
       actions: write        # tagpr.yml を workflow_dispatch する
       pull-requests: write  # リリース PR を draft にする
