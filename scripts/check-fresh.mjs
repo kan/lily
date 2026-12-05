@@ -8,9 +8,8 @@
  * 踏んでいる（中断した vite build の残骸がそのまま配られた）。
  *
  * **利用側ではなく lily がこれを持つ。** 「`src/` の何が `dist/` のどこに出るか」は
- * `tsconfig.build.json`（`rootDir` / `outDir` / `exclude`）と
- * `copy-lib-assets.mjs`（運ぶ拡張子）と `vite.config.ts`（管理画面）が決めていて、
- * どれも lily の持ち物。利用側に写すと、運ぶものを増やした日にあちらだけ古くなる。
+ * `tsconfig.build.json`（`rootDir` / `outDir` / `exclude`）と `vite.config.ts`（管理画面）が
+ * 決めていて、どちらも lily の持ち物。利用側に写すと、出力の形を変えた日にあちらだけ古くなる。
  *
  * **`src/core` を直したときの `dist/admin` までは見ない。** 管理画面は core の値も
  * 読むので厳密には古くなるが、そこまで見ると `build:lib:watch`（`dist/lib` しか
@@ -80,8 +79,9 @@ async function mtimeMap(paths) {
 /**
  * `src/` のファイルに対応する `dist/lib/` の成果物。**対応が無ければ `null`。**
  *
- * `.ts` は `tsc` が `.js` にして出し、`.css` は `copy-lib-assets.mjs` がそのまま
- * 運ぶ。`.d.ts` は emit されない（型だけなので、古くなりようがない）。
+ * `.ts` は `tsc` が `.js` にして出す。`.d.ts` は emit されない（型だけなので、
+ * 古くなりようがない）。**`dist/lib` へ出るのは `.ts` だけ**（標準テーマの CSS も
+ * `src/theme/style.ts` の文字列）。
  * `src/admin` はここへ来ない（呼ぶ側が `dist/admin/index.html` と突き合わせる）。
  *
  * **比べるのは 1 対 1。**「`src` の最新」と「`dist` の最古」を比べる形にすると、
@@ -93,7 +93,6 @@ function builtFrom(source) {
   const path = relative(src, source);
   if (path.endsWith('.d.ts')) return null;
   if (path.endsWith('.ts')) return join(out, `${path.slice(0, -3)}.js`);
-  if (path.endsWith('.css')) return join(out, path);
   // 知らない種類が増えたときは黙って見逃さない（運ぶ手が要るかもしれない）。
   throw new Error(
     `鮮度を比べる先が分からないファイルが ${src} にある (${source})。` +

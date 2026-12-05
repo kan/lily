@@ -34,12 +34,7 @@
     "binding": "ASSETS",
     "directory": "./dist",
     "run_worker_first": true
-  },
-
-  // The theme's CSS is bundled into the Worker as a string. **Keep `fallthrough`**
-  // — without it, wrangler's default rules (`**/*.txt`, `**/*.html`, `**/*.sql`)
-  // are disabled wholesale.
-  "rules": [{ "type": "Text", "globs": ["**/*.css"], "fallthrough": true }]
+  }
 
   // ---------------------------------------------------------------------------
   // Everything below is optional. **Posting, serving, attachments and the

@@ -17,6 +17,21 @@ Versions up to 0.5.2 are listed on the
   cannot be imported back into D1, so the steps in
   [Portable and backups](docs/portable.md#exporting-d1-with-the-search-index) are still the
   way to a dump you can restore.
+- **The default theme builds under Vite (`@cloudflare/vite-plugin`) as well as wrangler.**
+  Its stylesheet is now a string exported from JavaScript instead of a `.css` file that a
+  wrangler `Text` rule turned into a string. Vite ignores those rules and stopped with
+  "`default` is not exported by `.../theme/style.css`".
+  - **You can delete the `rules` line for `**/*.css` from your `wrangler.jsonc`.** lily no
+    longer needs it. Keeping it does no harm, and a theme of your own that imports a `.css`
+    file still needs it.
+  - With Vite, point `lily-assets` at a directory of its own and make that Vite's
+    `publicDir`. The plugin does not read `assets.directory`. See
+    [Adding lily to a Worker you already have](docs/existing-worker.md).
+  - The package no longer contains `dist/lib/theme/style.css`. It was never exported; the
+    same CSS is now `dist/lib/theme/style.js`.
+- **`lily-assets` refuses an output directory that overlaps one of its sources.** It empties
+  the output first, so `lily-assets public public` used to delete `public/` and then report
+  it as missing.
 
 ## [0.7.1] - 2026-11-14
 

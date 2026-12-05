@@ -34,12 +34,5 @@
   "r2_buckets": [
     { "binding": "MEDIA", "bucket_name": "lily-test-media" },
     { "binding": "BACKUP", "bucket_name": "lily-test-backup" }
-  ],
-
-  // CSS は Worker がバンドルした文字列として配る。**`fallthrough` を付けること。**
-  // 付けないと wrangler の既定ルール (`**/*.txt` `**/*.html` `**/*.sql`) が
-  // まるごと無効になる (利用側の設定でも同じ。`blog/wrangler.jsonc` 参照)。
-  "rules": [
-    { "type": "Text", "globs": ["**/*.css"], "fallthrough": true }
   ]
 }

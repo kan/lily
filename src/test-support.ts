@@ -52,7 +52,9 @@ export async function applyTestMigrations(): Promise<void> {
 
   const db = bindings['DB'] as D1Database | undefined;
   if (!db) {
-    throw new Error('DB バインディングが無い。テスト用の wrangler 設定に D1 を 1 本置くこと。');
+    // 置き場所は構成で違う（wrangler.jsonc の d1_databases か、vitest.config.ts が渡す
+    // Vite の設定）ので、どちらとも決めつけない
+    throw new Error('DB バインディングが無い。テストの Worker の設定に D1 を 1 本置くこと。');
   }
 
   await applyD1Migrations(db, migrations);

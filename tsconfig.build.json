@@ -27,7 +27,6 @@
     // `build-types.d.ts` は `--include-env false` で出した**ランタイム型だけ**の
     // ファイル。lily は `Env` を 1 箇所も使わない (route の `Env` はどれも
     // ファイル内の `type Env = { Bindings: LilyBindings }`) ので、これで足りる。
-    // `declare module '*.css'` は `src/css.d.ts` が持っている。
     "types": ["@cloudflare/vitest-plugin/types", "./build-types.d.ts"]
   },
   // **`test/` と `vitest.config.ts` は配らない。** 管理画面 (`src/admin`) も
