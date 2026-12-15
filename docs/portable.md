@@ -39,8 +39,9 @@ The endpoints are `GET <mount>/api/export` (returns the zip) and `POST <mount>/a
   `public_id: admin` lands in `post_paths` and eats a route.
 - **The directory name is the canonical path**; `paths` is every path the post has. Rename
   the directory and the old canonical stays behind as an alias.
-- `created_at` and `bluesky_uri` are **not carried**. The first is not displayed, and the
-  second belongs to the D1 dump — lily-specific state does not belong in portable Markdown.
+- `created_at`, `bluesky_uri` and `standard_document_uri` are **not carried**. The first is
+  not displayed, and the other two belong to the D1 dump — lily-specific state does not belong
+  in portable Markdown.
 - **`ogp` is carried.** Unlike "has this been announced", which image is a post's face is
   information about the post, meaningful to another generator too. It names a **filename**,
   not a `public_id`, so it survives without `media`.
@@ -142,10 +143,11 @@ export default {
 - It runs **outside Cloudflare Access**, reading D1 and R2 directly from the Worker. Opening
   a machine-usable hole in the admin API would be one more hole than this.
 
-**What this archive does not hold**: `bluesky_uri` and `created_at` — the portable format
-does not carry them. Restore from the archive alone and "has this been announced" is gone
-with it, so the double-post guard stops working. Keep a D1 dump as well if you want that
-back:
+**What this archive does not hold**: `bluesky_uri`, `standard_document_uri` and
+`created_at` — the portable format does not carry them. Restore from the archive alone and
+"has this been announced" is gone with it, so the double-post guard stops working, and the
+posts lose their `<link rel="site.standard.document">`. Keep a D1 dump as well if you want
+that back:
 
 ```bash
 # Fetch a backup. **`--remote` is required.** The r2 object commands default to the local
@@ -154,7 +156,7 @@ back:
 npx wrangler r2 object get my-blog-backup/archives/lily-<stamp>.zip \
   --remote --file /tmp/restore.zip
 
-# The operational D1 dump (includes bluesky_uri and created_at).
+# The operational D1 dump (includes bluesky_uri, standard_document_uri and created_at).
 # **This fails as it stands** — see the next section.
 npx wrangler d1 export DB --remote --output <file>
 ```

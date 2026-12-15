@@ -26,6 +26,8 @@ export type PostRow = {
   created_at: string;
   preview_token_hash: string | null;
   bluesky_uri: string | null;
+  /** 告知のときに作った `site.standard.document` の AT-URI（migration 0005）。 */
+  standard_document_uri: string | null;
 };
 
 /** 一覧やフィードのように URL を組む必要がある場面で canonical path を添えたもの。 */
@@ -100,6 +102,7 @@ export const POST_COLUMNS = columnsOf<PostRow>({
   created_at: true,
   preview_token_hash: true,
   bluesky_uri: true,
+  standard_document_uri: true,
 });
 
 export const MEDIA_COLUMNS = columnsOf<MediaRow>({

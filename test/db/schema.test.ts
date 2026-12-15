@@ -271,6 +271,37 @@ describe('posts_fts (全文検索の索引)', () => {
   });
 });
 
+describe('standard.site の AT-URI（migration 0005）', () => {
+  const PUBLICATION = 'at://did:plc:abc/site.standard.publication/3kpub';
+
+  function insertPublication(id: number, uri: string): Promise<unknown> {
+    return db
+      .prepare('INSERT INTO standard_site_publication (id, uri, updated_at) VALUES (?1, ?2, ?3)')
+      .bind(id, uri, '2026-12-01T00:00:00.000Z')
+      .run();
+  }
+
+  it('publication は 1 行だけ', async () => {
+    await insertPublication(1, PUBLICATION);
+    await expect(insertPublication(2, PUBLICATION)).rejects.toThrow();
+  });
+
+  it('publication の URI は site.standard.publication の AT-URI だけ', async () => {
+    await expect(insertPublication(1, 'https://example.test/')).rejects.toThrow();
+    await expect(insertPublication(1, 'at://did:plc:abc/app.bsky.feed.post/3k')).rejects.toThrow();
+  });
+
+  it('posts.standard_document_uri は site.standard.document の AT-URI か NULL', async () => {
+    await expect(
+      insertPostRaw({ standard_document_uri: 'at://did:plc:abc/site.standard.document/3kdoc' }),
+    ).resolves.toBeDefined();
+    await expect(
+      insertPostRaw({ standard_document_uri: 'at://did:plc:abc/site.standard.publication/3k' }),
+    ).rejects.toThrow();
+    await expect(insertPostRaw({})).resolves.toBeDefined();
+  });
+});
+
 describe('Row 型と実テーブル', () => {
   // 列リストと Row 型のずれは型が止める。実テーブルとのずれは `.first<Row>()` が
   // ただのキャストなので、ここで実 D1 と突き合わせるしかない。

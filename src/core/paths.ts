@@ -199,7 +199,15 @@ export interface Urls {
    */
   underMount(pathname: string): string | null;
   index(options?: PageOptions): string;
+  /**
+   * mount の root。**末尾の `/` を付けない**（root mount なら相対では空文字、絶対では
+   * origin だけ）。`postInMount()` とつなぐと `post()` と同じ URL になる。
+   * standard.site の publication の `url` に使う（lexicon が末尾の `/` を付けないよう求める）。
+   */
+  mountRoot(options?: UrlOptions): string;
   post(canonicalPath: string, options?: UrlOptions): string;
+  /** mount から見た記事のパス（先頭は `/`）。standard.site の document の `path`。 */
+  postInMount(canonicalPath: string): string;
   tag(tag: TagRef, options?: PageOptions): string;
   media(media: MediaRef, options?: UrlOptions): string;
   feed(kind: FeedKind, options?: UrlOptions): string;
@@ -284,6 +292,8 @@ function createUrls(config: PathsConfig): Urls {
     return options?.absolute ? `${origin}${path}` : path;
   };
 
+  const postInMount = (canonicalPath: string): string => `/${encodePath(canonicalPath)}/`;
+
   /** 2 ページ目以降だけ `/page/<n>` を足す。 */
   const paged = (base: string, page: number | undefined): string =>
     page === undefined || page <= 1 ? `${base}/` : `${base}/${ROUTE.page}/${page}/`;
@@ -295,7 +305,9 @@ function createUrls(config: PathsConfig): Urls {
       return pathname.startsWith(`${mountPath}/`) ? pathname.slice(mountPath.length + 1) : null;
     },
     index: (o) => build(paged('', o?.page), o),
-    post: (canonicalPath, o) => build(`/${encodePath(canonicalPath)}/`, o),
+    mountRoot: (o) => build('', o),
+    post: (canonicalPath, o) => build(postInMount(canonicalPath), o),
+    postInMount,
     tag: (tag, o) => build(paged(`/${ROUTE.tags}/${encodeURIComponent(tag.slug)}`, o?.page), o),
     media: (media, o) =>
       build(

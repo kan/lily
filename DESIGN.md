@@ -288,6 +288,8 @@ Markdown の画像記法から出た `<img>` には `width` / `height` / `loadin
 | OGP に選べる形式 | `core/media/formats.ts` の `OGP_MIMES` |
 | 配信する中身の言語（`<html lang>` と告知の `langs`） | `SiteConfig.lang`（`src/site/meta.ts`） |
 | AT-URI → bsky.app で開ける URL | `core/bluesky.ts` の `blueskyPostUrl` |
+| standard.site のレコードの中身（publication と document、記事のパス） | `core/standard-site.ts` |
+| lexicon の書記素の上限で切る | `core/graphemes.ts` |
 | サイト共通の OGP（絶対 URL と寸法） | `SiteConfig.ogImage`（サムネに読む実体は `PageConfig.ogImageAsset`） |
 | 外へ取りに行く関門（宛先・リダイレクト・時間・読む量・URL の正当性） | `core/link-preview.ts` の `fetchExternal` / `readCapped` / `httpUrl` |
 | 一覧の絞り込み条件（行と件数で同じもの） | `core/db/posts.ts` の `postFilter` |
@@ -729,7 +731,7 @@ shared/public/ogp.png          本体サイト（「fushihara.net」）
 ## Bluesky 告知
 
 **記事の URL を Bluesky へ投げる。管理画面の「告知する」ボタンからだけ。**
-中身は `core/bluesky.ts`（XRPC を 3 本叩くだけなので **SDK は入れていない**）と、
+中身は `core/bluesky.ts`（XRPC を 6 本叩くだけなので **SDK は入れていない**）と、
 `POST <mount>/api/posts/<public_id>/bluesky`。
 
 - **公開とは別の操作にしてある。** 公開は何度でもやり直せる（下書きに戻して直して
@@ -776,6 +778,62 @@ shared/public/ogp.png          本体サイト（「fushihara.net」）
   誤り（`session`）と投稿の失敗（`post`）を見分けられる方がよい（`link-title.ts` で
   理由を返さないのは、あちらが外から来た URL を扱う口だから）。上流の失敗だけ
   **502** で返す（こちらの入力が悪いのか外が落ちているのかで、押し直してよいかが変わる）
+
+### カードの媒体名（standard.site。issue #89）
+
+**カードにサイト名と説明を出す。** 媒体名は OGP からではなく、書き手の repo にある
+[standard.site](https://standard.site/) のレコードから表示される。告知のときに
+`site.standard.publication`（サイトに 1 件）と `site.standard.document`（記事に 1 件）を用意し、
+投稿の `embed.external.associatedRefs` に document、publication の順で strongRef を入れる。
+中身は `core/standard-site.ts`、XRPC は `core/bluesky.ts`。
+
+AppView（bluesky-social/atproto の `packages/bsky`）が確かめるのは、**`publication.url` と
+`document.path` をつないだ URL が `external.uri` と一致すること**だけ。`.well-known` も
+`<link rel>` も取りに行かない。根は `associatedRefs` の先頭。document は cid で固定した版、
+**publication は最新の版**を使う。
+
+- **レコードを作るのは告知のときだけ。** 公開に混ぜない理由は告知を公開と分けた理由と
+  同じで、公開はやり直せる操作だから。公開のたびに外へ書くと、資格情報と上流の都合が
+  公開の成否に入り込む
+- **記事を直しても消しても、document には何もしない。** 投稿は document を cid で
+  固定して指すので、`putRecord` で更新しても既存のカードは変わらない。standard.site を
+  読むほかのサービス（leaflet.pub など）向けに追従させるかは、使う人が出てから決める
+- **publication は DB に AT-URI を持ち、告知のたびに PDS の今の版と突き合わせる**
+  （`syncPublication`）。`listRecords` で DB の URI か同じ `url` のものを探し、名前・説明・
+  URL が `config.site` と違えば `putRecord` で直す。DB の値をそのまま信じないのは、
+  strongRef に cid が要るのと、Bluesky 側で消されていることがあるため。`url` でも探すのは、
+  DB を作り直したときに publication が増えていかないようにするため。**直すときは
+  lily が決めない項目（`icon`、`basicTheme`）を残す**（ほかのツールで足したものを消さない）。
+  `listRecords` は 1 ページ（100 件）しか見ない
+- **publication がまだ無いうちに 2 本の告知が競うと、publication が 2 つできる。** どちらも
+  空の一覧を見て作るため。止めていないのは、lexicon の rkey が `tid` で、決まった rkey に
+  `putRecord` する形（作成を 1 回に絞る定石）が取れないから。できても同じ名前と URL なので
+  カードの表示は変わらず、DB には後に書いた方が残り、次からはそれだけが使われる
+- **AT-URI の置き場。** document は `posts.standard_document_uri`、publication は 1 行だけの
+  表 `standard_site_publication`（migration 0005）。document は `bluesky_uri` と**同じ
+  UPDATE で**書く（`setBlueskyUri`）。告知が競ったとき、負けた側の document は投稿から
+  指されていないので、記事ページの `<link rel>` に出すとカードと食い違う
+- **レコードが作れなくても告知は止めない**（サムネと同じ）。publication が作れなければ
+  `associatedRefs` を付けずに投げる。document だけ失敗したときも付けない（publication
+  だけでは AppView は何も出さない）が、publication の AT-URI は記録する
+- **投稿が失敗したら、作った document を `deleteRecord` で消す。** 投稿の
+  `associatedRefs` に document の cid が要るので document は投稿より先に作るしかなく、告知済みにならない
+  まま残すと、押し直すたびに同じ記事の document が増える。消せなくても元の失敗を返す
+- **`textContent` に本文の平文を入れる**（`summary.ts` の `plainText`）。AppView はここから
+  読了時間を出す。FTS の索引は Markdown をそのまま持っているので流用できない。
+  **UTF-8 で 64 KiB までに切る。** lexicon に上限は無いが、PDS は大きすぎるリクエストを
+  断る。断られると媒体名の無いカードになり、告知は 1 回きりなのでやり直せない
+- **`updatedAt` は公開の後に直したときだけ入れる。** 公開日時と同じ時刻を入れると、
+  カードに更新日が並ぶ
+- **`.well-known` と `<link rel>` は standard.site の検証のために出す。** Bluesky は見ないが、
+  ほかのサービスは見る前提（https://standard.site/docs/verification/ ）。
+  `<mount>/.well-known/site.standard.publication` が DB の publication を平文で返す。
+  仕様の置き場はドメイン直下の `/.well-known/site.standard.publication<mount>` なので、
+  root mount でなければ転送は利用側（api-catalog と同じ扱い。`docs/configuration.md`）。
+  `<link rel="site.standard.document">` は `PageContext.standardDocument` を見てテーマが出す
+  （core は HTML を持たない）
+- `icon`（blob の upload）と `bskyPostRef` は入れていない。`bskyPostRef` は投稿の後で
+  document を書き直すことになり、投稿が固定した cid と食い違う
 
 ### 資格情報
 

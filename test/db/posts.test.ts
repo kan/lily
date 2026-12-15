@@ -15,6 +15,10 @@ import {
   updatePost,
 } from '../../src/core/db/posts.ts';
 import { listPaths } from '../../src/core/db/post-paths.ts';
+import {
+  getStandardPublicationUri,
+  setStandardPublicationUri,
+} from '../../src/core/db/standard-site.ts';
 import { createMedia } from '../../src/core/db/media.ts';
 import type { PostRow } from '../../src/core/db/types.ts';
 import { db, paths, resetDb } from './helpers.ts';
@@ -155,6 +159,30 @@ describe('更新と削除', () => {
     expect(row?.bluesky_uri).toBe(first);
     // 読者から見える中身は変わらないので、Atom と sitemap を動かさない。
     expect(row?.updated_at).toBe('2020-01-01T00:00:00.000Z');
+  });
+
+  it('setBlueskyUri の document は投稿と一緒にだけ入る（競り負けた側の document は残さない）', async () => {
+    const post = await create({ title: 'x', bodyMd: 'y' });
+    const first = 'at://did:plc:abc/site.standard.document/first';
+
+    await setBlueskyUri(db, post.id, 'at://did:plc:abc/app.bsky.feed.post/first', first);
+    await setBlueskyUri(
+      db,
+      post.id,
+      'at://did:plc:abc/app.bsky.feed.post/second',
+      'at://did:plc:abc/site.standard.document/second',
+    );
+
+    expect((await getPostById(db, post.id))?.standard_document_uri).toBe(first);
+  });
+
+  it('publication の URI は 1 つだけ持ち、作り直したら置き換える', async () => {
+    expect(await getStandardPublicationUri(db)).toBeNull();
+
+    await setStandardPublicationUri(db, 'at://did:plc:abc/site.standard.publication/old');
+    await setStandardPublicationUri(db, 'at://did:plc:xyz/site.standard.publication/new');
+
+    expect(await getStandardPublicationUri(db)).toBe('at://did:plc:xyz/site.standard.publication/new');
   });
 
   it('publishPost は published_at を入れる (CHECK に弾かれない)', async () => {

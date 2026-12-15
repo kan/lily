@@ -49,7 +49,8 @@ import {
   unpublishPost,
   updatePost,
 } from '../db/posts.ts';
-import { applyTags, getTagsForPosts, listTagsWithCounts, resolveTags } from '../db/tags.ts';
+import { getStandardPublicationUri, setStandardPublicationUri } from '../db/standard-site.ts';
+import { applyTags, getTagsForPost, getTagsForPosts, listTagsWithCounts, resolveTags } from '../db/tags.ts';
 import { groupByPost } from '../view.ts';
 import type { MediaRow, PostRow } from '../db/types.ts';
 import { buildLinkCard } from '../link-card.ts';
@@ -59,6 +60,7 @@ import { canBeOgp, mimeForFilename } from '../media/formats.ts';
 import { createPaths, normalizeSegment, type Urls } from '../paths.ts';
 import { RENDERER_VERSION, renderMarkdown } from '../render/index.ts';
 import { resolveMediaUrls } from '../render/placeholder.ts';
+import { documentInput, publicationInput } from '../standard-site.ts';
 import { postDescription, summarize } from '../summary.ts';
 import { hashPreviewToken, newPreviewToken } from '../tokens.ts';
 import {
@@ -301,22 +303,30 @@ export function createApi(config: PageConfig) {
       const credentials = c.get('bluesky');
       if (!credentials) return c.json(...apiError('bluesky-not-configured'));
 
-      // 記事のパスとサムネは互いに無関係なので同時に取る（サムネは
+      // 記事のパス・サムネ・タグ・publication は互いに無関係なので同時に取る（サムネは
       // 「どれを載せるか」を引いてから実体を読むので、2 段まとめて片側に置く）。
-      const [canonical, thumb] = await Promise.all([
+      const [canonical, thumb, tags, publicationUri] = await Promise.all([
         getCanonicalPath(db, post.id),
         getOgpMedia(db, post.id).then((ogp) => cardThumb(config, c.env, c.req.url, ogp)),
+        getTagsForPost(db, post.id),
+        getStandardPublicationUri(db),
       ]);
+      const canonicalPath = canonical ?? post.public_id;
+      // 一覧・OGP・フィードに出るものと同じ説明（手書きが無ければ本文の冒頭）。
+      const description = postDescription(post) ?? '';
 
       let announced;
       try {
         announced = await announce(credentials, {
-          url: urls.post(canonical ?? post.public_id, { absolute: true }),
+          url: urls.post(canonicalPath, { absolute: true }),
           title: post.title,
-          // 一覧・OGP・フィードに出るものと同じ説明（手書きが無ければ本文の冒頭）。
-          description: postDescription(post) ?? '',
+          description,
           langs: [config.site.lang],
           thumb,
+          standardSite: {
+            publication: publicationInput(config.site, urls, publicationUri),
+            document: documentInput(post, canonicalPath, tags, description, urls),
+          },
         });
       } catch (error) {
         // **記録は残さない。** 投稿できていないのに告知済みにすると、直したあとに
@@ -331,10 +341,16 @@ export function createApi(config: PageConfig) {
       // **上書きはしない。** 続けて 2 回押されると、どちらも空を見てから外へ
       // 投げるので投稿は 2 本できる。せめて先に投げた方の AT-URI を残す
       // （消すのは Bluesky 側でしかできず、記録が消えると辿れなくなる）。
-      if (!(await setBlueskyUri(db, post.id, announced.uri))) {
+      if (!(await setBlueskyUri(db, post.id, announced.uri, announced.standardSite.documentUri))) {
         console.warn(
           `bluesky: two announcements raced, so this post was posted twice (${post.public_id}): ${announced.uri}`,
         );
+      }
+      // publication がまだ無いうちに 2 本の告知が競うと、どちらも作って 2 つになる
+      // （同じ名前と URL なのでカードの表示は変わらない）。記録するのは後に書いた方で、
+      // 次からの告知はそれを使う。
+      if (announced.standardSite.publicationUri !== null) {
+        await setStandardPublicationUri(db, announced.standardSite.publicationUri);
       }
       const fresh = (await getPostByPublicId(db, post.public_id)) ?? post;
       return c.json({ post: await toPostView(db, urls, fresh) });

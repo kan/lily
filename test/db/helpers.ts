@@ -32,6 +32,7 @@ export async function resetDb(): Promise<void> {
     db.prepare('DELETE FROM media'),
     db.prepare('DELETE FROM post_paths'),
     db.prepare('DELETE FROM posts'),
+    db.prepare('DELETE FROM standard_site_publication'),
   ]);
 }
 

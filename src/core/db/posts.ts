@@ -479,11 +479,23 @@ export async function setPreviewToken(
  * 数秒かけて外へ投げて → 書く」なので、続けて 2 回押されると両方が空を見る。
  * 上書きすると**先に投げた方の AT-URI が消える**（消せない投稿が DB から
  * 辿れなくなる）。呼び出し側は false を記録に残す。
+ *
+ * `documentUri` は同じ告知で作った `site.standard.document` の AT-URI（作れなかったら
+ * null）。**投稿と同じ UPDATE で書く。** 競り負けた側の document は投稿から指されて
+ * いないので、記事ページの `<link rel>` に出すと、カードと食い違う。
  */
-export async function setBlueskyUri(db: D1Database, id: number, uri: string): Promise<boolean> {
+export async function setBlueskyUri(
+  db: D1Database,
+  id: number,
+  uri: string,
+  documentUri: string | null = null,
+): Promise<boolean> {
   const result = await db
-    .prepare('UPDATE posts SET bluesky_uri = ?1 WHERE id = ?2 AND bluesky_uri IS NULL')
-    .bind(uri, id)
+    .prepare(
+      `UPDATE posts SET bluesky_uri = ?1, standard_document_uri = ?3
+        WHERE id = ?2 AND bluesky_uri IS NULL`,
+    )
+    .bind(uri, id, documentUri)
     .run();
   return (result.meta.changes ?? 0) > 0;
 }

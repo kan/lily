@@ -45,6 +45,12 @@ properties:
   It is the [WebMCP](./agents.md#webmcp) registration, built and escaped by core, and `null`
   on the same pages as `jsonLd`. Leave it out and your pages offer no WebMCP tools. A site
   with a Content Security Policy that forbids inline scripts has to allow this one.
+- **It emits `<link rel="site.standard.document" href="…">` in `<head>` when
+  `context.standardDocument` is set.** That is the AT-URI of the post's standard.site record,
+  written when the post was announced to Bluesky, and `null` on every other page
+  ([Bluesky announcements](./configuration.md#bluesky-announcements)). Bluesky does not need
+  it; other services that read standard.site use it to check that the record belongs to the
+  page.
 - **It does not know the filenames of static assets.** What you serve is up to
   `PageConfig.assets`, so `<link rel="icon">` appears only when `SiteConfig.favicon` is set —
   the same shape as `ogImage`, with core involved in neither serving the image nor building

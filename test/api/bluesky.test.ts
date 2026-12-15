@@ -3,18 +3,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_THUMB_BYTES } from '../../src/core/bluesky.ts';
 import { createMedia, setOgpMedia } from '../../src/core/db/media.ts';
 import { getPostByPublicId } from '../../src/core/db/posts.ts';
+import { getStandardPublicationUri } from '../../src/core/db/standard-site.ts';
 import { db, resetDb } from '../db/helpers.ts';
 import {
   AT_URI,
+  DOCUMENT_URI,
+  PUBLICATION_CID,
+  PUBLICATION_URI,
   resetXrpcCalls,
   sentRecord,
+  sentRecords,
   stubBluesky,
   xrpcCalls,
 } from '../fixtures/bluesky.ts';
 import {
   apiJson,
+  getRoot,
   ROOT_LANG,
   ROOT_SITE,
+  ROOT_SITE_CONFIG,
   seedPost,
   setStubBluesky,
   setStubUser,
@@ -37,6 +44,7 @@ afterEach(() => {
   setStubUser(null);
   setStubBluesky(null);
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 function announce(publicId: string) {
@@ -133,6 +141,133 @@ describe('告知する', () => {
     const post = await seedPost({ description: null, bodyMd: '最初の段落。\n\n次の段落。\n' });
     await announce(post.public_id);
     expect(sentRecord().embed.external.description).toBe('最初の段落。');
+  });
+});
+
+describe('standard.site（カードの媒体名）', () => {
+  it('publication はサイト設定から作り、document は記事から作る', async () => {
+    const post = await seedPost({
+      path: 'start-blog',
+      description: 'ためしに書いた',
+      bodyMd: '## 見出し\n\n本文。\n',
+      tags: ['日記'],
+    });
+    await announce(post.public_id);
+
+    expect(sentRecords('site.standard.publication')).toEqual([
+      {
+        $type: 'site.standard.publication',
+        // root mount なので origin だけ（末尾の `/` は付けない）。
+        url: ROOT_SITE,
+        name: ROOT_SITE_CONFIG.name,
+        description: ROOT_SITE_CONFIG.description,
+      },
+    ]);
+    expect(sentRecords('site.standard.document')).toEqual([
+      {
+        $type: 'site.standard.document',
+        site: PUBLICATION_URI,
+        path: '/start-blog/',
+        title: 'はじめての記事',
+        description: 'ためしに書いた',
+        publishedAt: '2026-08-01T00:00:00.000Z',
+        // seedPost は公開日時を過去に置くので、作った時刻が「公開の後の更新」になる。
+        updatedAt: post.updated_at,
+        tags: ['日記'],
+        textContent: '見出し\n\n本文。',
+      },
+    ]);
+    // AppView が見るのはこの一致だけ。
+    const [document] = sentRecords('site.standard.document');
+    expect(`${ROOT_SITE}${document.path}`).toBe(sentRecord().embed.external.uri);
+  });
+
+  it('公開の後に直していなければ updatedAt を入れない', async () => {
+    const post = await seedPost({ publishedAt: '2099-01-01T00:00:00.000Z' });
+    await announce(post.public_id);
+    expect('updatedAt' in sentRecords('site.standard.document')[0]).toBe(false);
+  });
+
+  it('AT-URI を記録し、updated_at は動かさない', async () => {
+    const post = await seedPost();
+    await announce(post.public_id);
+
+    const row = await getPostByPublicId(db, post.public_id);
+    expect(row?.standard_document_uri).toBe(DOCUMENT_URI);
+    expect(row?.updated_at).toBe(post.updated_at);
+    expect(await getStandardPublicationUri(db)).toBe(PUBLICATION_URI);
+  });
+
+  it('2 本目の記事は、記録した publication を使い回す（作り直さない）', async () => {
+    const first = await seedPost({ path: 'first' });
+    await announce(first.public_id);
+    const second = await seedPost({ path: 'second' });
+
+    // 2 本目のときには、PDS に 1 本目で作った publication がある。
+    stubBluesky({
+      'com.atproto.repo.listRecords': () =>
+        Response.json({
+          records: [
+            {
+              uri: PUBLICATION_URI,
+              cid: PUBLICATION_CID,
+              value: {
+                $type: 'site.standard.publication',
+                url: ROOT_SITE,
+                name: ROOT_SITE_CONFIG.name,
+                description: ROOT_SITE_CONFIG.description,
+              },
+            },
+          ],
+        }),
+    });
+    await announce(second.public_id);
+
+    expect(sentRecords('site.standard.publication')).toEqual([]);
+    expect(sentRecords('site.standard.publication', 'com.atproto.repo.putRecord')).toEqual([]);
+    expect(sentRecord().embed.external.associatedRefs.at(-1)).toEqual({
+      uri: PUBLICATION_URI,
+      cid: PUBLICATION_CID,
+    });
+  });
+
+  it('レコードが作れなくても告知は通り、document は記録しない', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    stubBluesky({
+      'com.atproto.repo.listRecords': () => new Response('upstream down', { status: 502 }),
+    });
+    const post = await seedPost();
+    const { status } = await announce(post.public_id);
+
+    expect(status).toBe(200);
+    const row = await getPostByPublicId(db, post.public_id);
+    expect(row?.bluesky_uri).toBe(AT_URI);
+    expect(row?.standard_document_uri).toBeNull();
+    expect(await getStandardPublicationUri(db)).toBeNull();
+  });
+
+  it('記事ページに <link rel="site.standard.document"> が出る（告知した記事だけ）', async () => {
+    const announced = await seedPost({ path: 'announced' });
+    const quiet = await seedPost({ path: 'quiet' });
+    await announce(announced.public_id);
+
+    const link = `<link rel="site.standard.document" href="${DOCUMENT_URI}" />`;
+    expect(await (await getRoot('/announced/')).text()).toContain(link);
+    expect(await (await getRoot('/quiet/')).text()).not.toContain('site.standard.document');
+    expect(quiet.standard_document_uri).toBeNull();
+  });
+
+  it('.well-known/site.standard.publication は告知するまで 404、後は AT-URI', async () => {
+    const before = await getRoot('/.well-known/site.standard.publication');
+    expect(before.status).toBe(404);
+
+    const post = await seedPost();
+    await announce(post.public_id);
+
+    const after = await getRoot('/.well-known/site.standard.publication');
+    expect(after.status).toBe(200);
+    expect(await after.text()).toBe(PUBLICATION_URI);
+    expect(after.headers.get('Access-Control-Allow-Origin')).toBe('*');
   });
 });
 

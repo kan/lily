@@ -6,15 +6,30 @@
  * 混ぜると、やり直すたびにタイムラインへ同じ記事が流れる。二重投稿の抑止は
  * `posts.bluesky_uri`（告知済みなら AT-URI が入る）が持つ。
  *
- * **SDK は入れていない。** 使うのは XRPC の 3 本
- * （`createSession` / `uploadBlob` / `createRecord`）だけで、いずれも
- * 素の JSON を POST するだけ。`@atproto/api` はブラウザ向けのバンドルも含めて
+ * **SDK は入れていない。** 使うのは XRPC の 6 本
+ * （`createSession` / `uploadBlob` / `createRecord`、standard.site のレコードのための
+ * `listRecords` / `putRecord` / `deleteRecord`）だけで、どれも素の JSON を送るだけ
+ * （`listRecords` は GET）。
+ * `@atproto/api` はブラウザ向けのバンドルも含めて
  * 大きく、Worker のサイズ（今の総量の大半は Shiki の言語定義）に見合わない。
  *
  * **App Password を使う。** 本物のパスワードでもログインできてしまうが、
  * 失効させられないものを Worker の secret に置かない。
  */
+import { graphemes, truncateGraphemes } from './graphemes.ts';
 import { nowIso } from './ids.ts';
+import {
+  discardDocument,
+  DOCUMENT,
+  type DocumentInput,
+  documentRecord,
+  LIST_LIMIT,
+  type ListedRecord,
+  type PublicationInput,
+  type Repo,
+  type StrongRef,
+  syncPublication,
+} from './standard-site.ts';
 
 /** PDS の入口。自前の PDS に置いた人は設定で差し替える。 */
 const DEFAULT_SERVICE = 'https://bsky.social';
@@ -71,22 +86,38 @@ export type BlueskyCard = {
    * 黙って日本語として流れる（サイトの言語は `SiteConfig.lang`）。
    */
   readonly langs?: readonly string[];
+  /**
+   * カードに媒体名を出すための standard.site のレコード（`standard-site.ts`）。
+   * 省くと作らず、カードは今までどおり OGP の項目だけになる。
+   */
+  readonly standardSite?: {
+    readonly publication: PublicationInput;
+    readonly document: DocumentInput;
+  } | null;
 };
 
 export type BlueskyPost = {
   /** `at://<did>/app.bsky.feed.post/<rkey>`。これが二重投稿の抑止に入る。 */
   readonly uri: string;
   readonly cid: string;
+  /**
+   * 作った（使った）standard.site のレコードの AT-URI。作れなかったものは null。
+   * **publication だけ作れて document で落ちる**ことがあるので、別々に返す。
+   */
+  readonly standardSite: {
+    readonly publicationUri: string | null;
+    readonly documentUri: string | null;
+  };
 };
 
 /**
  * どこで失敗したか。**画面に出す**ので、資格情報の誤り（`session`）と投稿の
  * 失敗（`post`）を区別できる。
  *
- * `thumb` は `uploadThumb()` の中で握り潰すので**外へは出ない**（ログにだけ残り、
- * 告知そのものは絵の無いカードで通る）。
+ * `thumb` は `uploadThumb()` の中で、`site` は `associate()` の中で握り潰すので
+ * **外へは出ない**（ログにだけ残り、告知そのものは絵や媒体名の無いカードで通る）。
  */
-export type BlueskyStep = 'session' | 'thumb' | 'post';
+export type BlueskyStep = 'session' | 'thumb' | 'site' | 'post';
 
 export class BlueskyError extends Error {
   readonly step: BlueskyStep;
@@ -101,8 +132,9 @@ export class BlueskyError extends Error {
 /**
  * 告知を 1 本投げる。**成功したら AT-URI を返す。**
  *
- * サムネの upload だけは失敗しても投げ直さない（カードの絵が出ないだけで、
- * 告知そのものは成立する）。session と createRecord の失敗は `BlueskyError`。
+ * サムネの upload と standard.site のレコードは、失敗しても投げ直さない（カードの絵か
+ * 媒体名が出ないだけで、告知そのものは成立する）。session と投稿の createRecord の
+ * 失敗は `BlueskyError`。
  */
 export async function announce(
   credentials: BlueskyCredentials,
@@ -124,44 +156,135 @@ export async function announce(
     },
   );
 
-  const thumb = await uploadThumb(service, session.accessJwt, card.thumb ?? null);
+  // 絵とレコードは互いに無関係なので同時に用意する。
+  const repo = repoOf(service, session);
+  const [thumb, site] = await Promise.all([
+    uploadThumb(service, session.accessJwt, card.thumb ?? null),
+    associate(repo, card),
+  ]);
   const { text, facets } = composePost(card.title, card.url);
 
-  const created = await xrpc<{ uri: string; cid: string }>(
-    service,
-    'com.atproto.repo.createRecord',
-    'post',
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${session.accessJwt}`,
+  const record = {
+    $type: 'app.bsky.feed.post',
+    text,
+    // **投稿の時刻。** 記事の公開日時ではない（昔の記事を今告知することがある）。
+    createdAt: nowIso(),
+    ...(card.langs === undefined ? {} : { langs: card.langs }),
+    facets,
+    embed: {
+      $type: 'app.bsky.embed.external',
+      external: {
+        uri: card.url,
+        title: card.title,
+        description: card.description,
+        ...(thumb === null ? {} : { thumb }),
+        // **document が先、publication が後。** AppView は先頭を根にする。
+        ...(site.refs.length === 0 ? {} : { associatedRefs: site.refs }),
       },
-      body: JSON.stringify({
-        repo: session.did,
-        collection: 'app.bsky.feed.post',
-        record: {
-          $type: 'app.bsky.feed.post',
-          text,
-          // **投稿の時刻。** 記事の公開日時ではない（昔の記事を今告知することがある）。
-          createdAt: nowIso(),
-          ...(card.langs === undefined ? {} : { langs: card.langs }),
-          facets,
-          embed: {
-            $type: 'app.bsky.embed.external',
-            external: {
-              uri: card.url,
-              title: card.title,
-              description: card.description,
-              ...(thumb === null ? {} : { thumb }),
-            },
-          },
-        },
-      }),
     },
-  );
+  };
 
-  return { uri: created.uri, cid: created.cid };
+  let created: { uri: string; cid: string };
+  try {
+    created = await xrpc<{ uri: string; cid: string }>(
+      service,
+      'com.atproto.repo.createRecord',
+      'post',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.accessJwt}`,
+        },
+        body: JSON.stringify({ repo: session.did, collection: 'app.bsky.feed.post', record }),
+      },
+    );
+  } catch (error) {
+    // **投稿できなければ document を消す。** 告知済みにならないので、押し直すたびに
+    // 同じ記事の document が repo に増えていく。消せなくても元の失敗を返す。
+    if (site.uris.documentUri !== null) await discard(repo, site.uris.documentUri);
+    throw error;
+  }
+
+  return { uri: created.uri, cid: created.cid, standardSite: site.uris };
+}
+
+/** 投稿できなかった告知の document を消す。**失敗しても投げない**（ログにだけ残す）。 */
+async function discard(repo: Repo, documentUri: string): Promise<void> {
+  try {
+    await discardDocument(repo, documentUri);
+  } catch (error) {
+    console.warn(`bluesky: could not delete the unused standard.site document ${documentUri} (${describe(error)})`);
+  }
+}
+
+type Associated = {
+  /** 投稿の `associatedRefs`。document まで揃わなければ空（publication だけでは表示されない）。 */
+  readonly refs: readonly StrongRef[];
+  readonly uris: BlueskyPost['standardSite'];
+};
+
+/**
+ * standard.site のレコードを用意する。**失敗しても投げ直さない**（`uploadThumb` と同じ）。
+ * 媒体名の出ないカードになるだけで、告知を止める理由にはならない。
+ */
+async function associate(repo: Repo, card: BlueskyCard): Promise<Associated> {
+  const none: Associated = { refs: [], uris: { publicationUri: null, documentUri: null } };
+  if (!card.standardSite) return none;
+
+  let publication: StrongRef;
+  try {
+    publication = await syncPublication(repo, card.standardSite.publication);
+  } catch (error) {
+    console.warn(`bluesky: could not prepare the standard.site publication, posting without it (${describe(error)})`);
+    return none;
+  }
+  try {
+    const document = await repo.create(DOCUMENT, documentRecord(publication.uri, card.standardSite.document));
+    return {
+      refs: [document, publication],
+      uris: { publicationUri: publication.uri, documentUri: document.uri },
+    };
+  } catch (error) {
+    console.warn(`bluesky: could not create the standard.site document, posting without it (${describe(error)})`);
+    return { refs: [], uris: { publicationUri: publication.uri, documentUri: null } };
+  }
+}
+
+/** session で書き手の repo を読み書きする口（`standard-site.ts` に渡す）。 */
+function repoOf(service: string, session: { accessJwt: string; did: string }): Repo {
+  const auth = { Authorization: `Bearer ${session.accessJwt}` };
+  const write = (nsid: string, body: Record<string, unknown>) =>
+    xrpc<StrongRef>(service, nsid, 'site', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...auth },
+      body: JSON.stringify({ repo: session.did, ...body }),
+      // 応答には `commit` や `validationStatus` も載る。strongRef は `uri` と `cid` だけの
+      // 形なので、そのまま `associatedRefs` に入れないよう 2 つに絞る。
+    }).then(({ uri, cid }) => ({ uri, cid }));
+
+  return {
+    list: async (collection) => {
+      const query = new URLSearchParams({ repo: session.did, collection, limit: String(LIST_LIMIT) });
+      const listed = await xrpc<{ records: ListedRecord[] }>(
+        service,
+        'com.atproto.repo.listRecords',
+        'site',
+        { headers: auth },
+        query,
+      );
+      return listed.records;
+    },
+    create: (collection, record) => write('com.atproto.repo.createRecord', { collection, record }),
+    put: (collection, rkey, record) => write('com.atproto.repo.putRecord', { collection, rkey, record }),
+    remove: async (collection, rkey) => {
+      await xrpc<unknown>(service, 'com.atproto.repo.deleteRecord', 'site', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...auth },
+        body: JSON.stringify({ repo: session.did, collection, rkey }),
+      });
+    },
+  };
 }
 
 /**
@@ -179,7 +302,7 @@ export function composePost(
   const urlLength = graphemes(url);
   // タイトル + 改行 + URL。入らないぶんはタイトルを削る（URL は必ず残す）。
   const room = MAX_GRAPHEMES - urlLength - 1;
-  const head = room <= 0 ? '' : `${truncate(title, room)}\n`;
+  const head = room <= 0 ? '' : `${truncateGraphemes(title, room)}\n`;
   const text = `${head}${url}`;
 
   const byteStart = utf8Length(head);
@@ -253,10 +376,11 @@ async function xrpc<T>(
   nsid: string,
   step: BlueskyStep,
   init: RequestInit,
+  query?: URLSearchParams,
 ): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${service}/xrpc/${nsid}`, {
+    response = await fetch(`${service}/xrpc/${nsid}${query ? `?${query.toString()}` : ''}`, {
       ...init,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -295,33 +419,6 @@ function clip(text: string): string {
 
 function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-/**
- * 書記素の数。**`length` で数えない。**
- *
- * 絵文字や結合文字を含むタイトルだと、UTF-16 のコード単位で数えた長さは
- * Bluesky が見るものより大きく出る（そのぶん余計に削ることになる）。
- */
-const segmenter = new Intl.Segmenter();
-
-function graphemes(text: string): number {
-  let count = 0;
-  for (const _ of segmenter.segment(text)) count++;
-  return count;
-}
-
-/** 書記素で数えて切り、切ったことが分かるように `…` を足す。 */
-function truncate(text: string, limit: number): string {
-  if (graphemes(text) <= limit) return text;
-  let taken = '';
-  let count = 0;
-  for (const { segment } of segmenter.segment(text)) {
-    if (count >= limit - 1) break;
-    taken += segment;
-    count++;
-  }
-  return `${taken}…`;
 }
 
 const encoder = new TextEncoder();

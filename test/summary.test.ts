@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { postDescription, summarize } from '../src/core/summary.ts';
+import { plainText, postDescription, summarize } from '../src/core/summary.ts';
 
 describe('summarize', () => {
   it('最初の段落だけを取る（段落をまたいで繋がない）', () => {
@@ -111,5 +111,42 @@ describe('postDescription', () => {
 
   it('前後の空白は落として返す', () => {
     expect(postDescription({ description: ' 手書き ', body_md: '本文。' })).toBe('手書き');
+  });
+});
+
+describe('plainText', () => {
+  it('記法を落とし、ブロックを空行で区切る', () => {
+    const body = [
+      '# 題',
+      '',
+      '**強調**と[リンク](https://example.com)の段落。',
+      '',
+      '- 項目 1',
+      '- 項目 2',
+      '',
+      '> 引用',
+    ].join('\n');
+    expect(plainText(body)).toBe(['題', '強調とリンクの段落。', '項目 1', '項目 2', '引用'].join('\n\n'));
+  });
+
+  it('画像の alt と生 HTML は落とし、コードと表のセルは残す', () => {
+    const body = [
+      '![絵の説明](./a.png)',
+      '',
+      '<div>html</div>',
+      '',
+      '```js',
+      'const a = 1;',
+      '```',
+      '',
+      '| 列 |',
+      '| --- |',
+      '| 値 |',
+    ].join('\n');
+    expect(plainText(body)).toBe(['const a = 1;', '列', '値'].join('\n\n'));
+  });
+
+  it('文字が無ければ空文字', () => {
+    expect(plainText('---')).toBe('');
   });
 });

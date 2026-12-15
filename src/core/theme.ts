@@ -85,6 +85,14 @@ export type PageContext = {
    * 後から足した項目なので省略できる。
    */
   readonly webMcp?: string | null;
+  /**
+   * この記事の `site.standard.document` の AT-URI（告知のときに作る。`core/standard-site.ts`）。
+   * テーマは `<link rel="site.standard.document" href="...">` を `<head>` に出す。
+   * standard.site を読むサービスが、記事とレコードの結びつきを確かめるのに使う。
+   *
+   * 告知していない記事と、記事以外のページは null。後から足した項目なので省略できる。
+   */
+  readonly standardDocument?: string | null;
 };
 
 /**

@@ -93,7 +93,8 @@ interface small enough (four functions and one stylesheet) that copying it is th
 way to get your own.
 
 **Announcements to Bluesky** from the admin UI, with double-posting prevented by the stored
-post URI.
+post URI. The link card carries your site's name through
+[standard.site](./docs/configuration.md#bluesky-announcements).
 
 ## Requirements
 

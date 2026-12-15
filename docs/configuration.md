@@ -42,6 +42,7 @@ Everything is relative to `mountPath`.
 | `/mcp` | MCP server with read-only tools over the published posts ([AI agents](./agents.md#mcp)) |
 | `/mcp/server-card` | The MCP server's Server Card ([AI agents](./agents.md#discovery)) |
 | `/.well-known/api-catalog`, `/.well-known/ai-catalog.json` | Where the endpoints above are, for agents ([AI agents](./agents.md#discovery)) |
+| `/.well-known/site.standard.publication` | The AT-URI of the site's standard.site publication, as plain text. 404 until the first announcement ([Bluesky announcements](#bluesky-announcements)) |
 | `/styles.css` | The theme's stylesheet |
 | `/preview/<token>` | Draft preview |
 | `/media/<public-id>/<filename>` | Attachments |
@@ -54,6 +55,35 @@ can be generated but is not reserved" cannot quietly become true.
 
 The index, post, tag and not-found pages also answer `Accept: text/markdown` with Markdown at
 the same URL ([AI agents](./agents.md)).
+
+## Bluesky announcements
+
+With `bluesky` set, a published post has an **Announce** button in the admin UI. It posts the
+title and the URL with a link card, once per post: the post's URI is stored, and a second
+press is refused.
+
+**The card shows your site's name and description**, as Bluesky shows them for blogs on
+[standard.site](https://standard.site/). On the first announcement lily creates a
+`site.standard.publication` record in your Bluesky repository from `site.url`, `mountPath`,
+`site.name` and `site.description`, and on every announcement a `site.standard.document`
+record for the post. The post points at both.
+
+- **Bluesky matches the records to the post by URL alone**, so nothing has to be set up on
+  your side for the name to appear.
+- **Rename the site and the next announcement updates the publication.** Bluesky reads its
+  latest version, so earlier cards show the new name too.
+- **The document is written once, at the announcement.** Editing or deleting the post
+  afterwards does not touch it; the card is pinned to the version it was posted with anyway.
+- **If the records cannot be written, the announcement still goes out**, without the site
+  name, and the reason is in the Worker's log.
+- Other services that read standard.site check that the site claims the records:
+  `<link rel="site.standard.document">` on the post page (the default theme emits it; see
+  [Themes](./themes.md) for yours) and `/.well-known/site.standard.publication`. **With a
+  `mountPath` other than `/`**, lily serves the latter at
+  `<mount>/.well-known/site.standard.publication`, but standard.site looks for it at
+  `/.well-known/site.standard.publication<mount>` (for example
+  `/.well-known/site.standard.publication/blog`). Serving that from your root is up to you,
+  as with the [agent discovery documents](./agents.md#discovery).
 
 ## Public API
 
