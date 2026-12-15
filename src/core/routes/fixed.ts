@@ -47,6 +47,8 @@ export const WELL_KNOWN = {
   apiCatalog: 'api-catalog',
   // MCP Server Card の提案（SEP-2127）の、ドメイン単位の索引。
   aiCatalog: 'ai-catalog.json',
+  // standard.site の publication の AT-URI（issue #89）。告知するまでは 404。
+  standardPublication: 'site.standard.publication',
 } as const;
 
 /** MCP サーバの URL の下に置く Server Card（SEP-2127 が `<MCP の URL>/server-card` と決めている）。 */

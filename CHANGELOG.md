@@ -9,6 +9,24 @@ Versions up to 0.5.2 are listed on the
 
 ## [Unreleased]
 
+### Added
+
+- **Bluesky link cards show your site's name and description.** When you announce a post,
+  lily writes [standard.site](https://standard.site/) records to your Bluesky repository (a
+  `site.standard.publication` for the site, a `site.standard.document` for the post) and the
+  post points at them. See
+  [Bluesky announcements](docs/configuration.md#bluesky-announcements).
+  - **A new migration** (`0005_standard_site.sql`: one table and one column on `posts`).
+    `npm run deploy` from the template applies it before `wrangler deploy`; otherwise run
+    `npx wrangler d1 migrations apply DB --remote` before deploying.
+  - If the records cannot be written, the post still goes out, without the site name.
+  - `<mount>/.well-known/site.standard.publication` returns the publication's AT-URI. With a
+    `mountPath` other than `/`, standard.site looks for it at
+    `/.well-known/site.standard.publication<mount>`; forwarding that is up to you.
+  - **Themes get `context.standardDocument`** on posts that have been announced. The default
+    theme emits it as `<link rel="site.standard.document">`; a theme of your own should do the
+    same ([Themes](docs/themes.md)). It is optional, so existing themes still compile.
+
 ### Changed
 
 - **lily now depends on hono 5** (it was hono 4). Nothing changes for a blog that exports

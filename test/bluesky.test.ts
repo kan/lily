@@ -7,7 +7,18 @@ import {
   MAX_THUMB_BYTES,
   type BlueskyCredentials,
 } from '../src/core/bluesky.ts';
-import { AT_URI, sentRecord, stubBluesky, xrpcCalls, xrpcHeader } from './fixtures/bluesky.ts';
+import {
+  AT_URI,
+  DOCUMENT_CID,
+  DOCUMENT_URI,
+  PUBLICATION_CID,
+  PUBLICATION_URI,
+  sentRecord,
+  sentRecords,
+  stubBluesky,
+  xrpcCalls,
+  xrpcHeader,
+} from './fixtures/bluesky.ts';
 
 /**
  * Bluesky の告知。**上流は必ずスタブで止める**（`fixtures/bluesky.ts`）。
@@ -22,7 +33,10 @@ const URL_OF_POST = 'https://fushihara.net/blog/start-blog/';
 
 beforeEach(() => stubBluesky());
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe('投げる順序', () => {
   it('session → blob → record の順で、JWT は後の 2 本に載る', async () => {
@@ -45,7 +59,12 @@ describe('投げる順序', () => {
     expect(xrpcHeader(calls[1]!, 'Content-Type')).toBe('image/png');
     expect(xrpcHeader(calls[2]!, 'Authorization')).toBe('Bearer jwt-1');
 
-    expect(result).toEqual({ uri: AT_URI, cid: 'bafycid' });
+    expect(result).toEqual({
+      uri: AT_URI,
+      cid: 'bafycid',
+      // standard.site を渡していなければ、レコードを読みも作りもしない（上の 3 本だけ）。
+      standardSite: { publicationUri: null, documentUri: null },
+    });
   });
 
   it('App Password を送るのは session だけ', async () => {
@@ -171,6 +190,143 @@ describe('本文と facet', () => {
     const title = text.slice(0, text.indexOf('\n'));
     const room = 300 - graphemes(URL_OF_POST) - 1;
     expect(title).toBe(`${emoji.repeat(room - 1)}…`);
+  });
+});
+
+describe('standard.site（媒体名）', () => {
+  const STANDARD_SITE = {
+    publication: {
+      url: 'https://fushihara.net/blog',
+      name: 'ふしはらブログ',
+      description: '日々のこと',
+      knownUri: null,
+    },
+    document: {
+      path: '/start-blog/',
+      title: 'はじめての記事',
+      description: 'ためしに書いた',
+      publishedAt: '2026-12-01T00:00:00.000Z',
+      tags: ['日記'],
+      textContent: '本文',
+    },
+  };
+
+  function announceWithSite() {
+    return announce(CREDENTIALS, {
+      url: URL_OF_POST,
+      title: 'はじめての記事',
+      description: 'ためしに書いた',
+      standardSite: STANDARD_SITE,
+    });
+  }
+
+  it('associatedRefs は document が先、publication が後（AppView は先頭を根にする）', async () => {
+    const result = await announceWithSite();
+
+    expect(sentRecord().embed.external.associatedRefs).toEqual([
+      { uri: DOCUMENT_URI, cid: DOCUMENT_CID },
+      { uri: PUBLICATION_URI, cid: PUBLICATION_CID },
+    ]);
+    expect(result.standardSite).toEqual({ publicationUri: PUBLICATION_URI, documentUri: DOCUMENT_URI });
+  });
+
+  it('レコードを用意してから投稿する（投稿の後では associatedRefs に入れられない）', async () => {
+    await announceWithSite();
+    const nsids = xrpcCalls().map((c) => new URL(c.url).pathname.replace('/xrpc/', ''));
+    expect(nsids.at(-1)).toBe('com.atproto.repo.createRecord');
+    expect(sentRecords('site.standard.publication')).toHaveLength(1);
+    expect(sentRecords('site.standard.document')).toHaveLength(1);
+  });
+
+  it('document は publication を指し、つなぐと投稿のリンクと同じ URL になる', async () => {
+    await announceWithSite();
+    const [document] = sentRecords('site.standard.document');
+    expect(document.site).toBe(PUBLICATION_URI);
+    expect(`${STANDARD_SITE.publication.url}${document.path}`).toBe(sentRecord().embed.external.uri);
+  });
+
+  it('レコードを読み書きする XRPC にも JWT が載り、repo は session の DID', async () => {
+    await announceWithSite();
+    const list = xrpcCalls().find((c) => c.url.includes('/xrpc/com.atproto.repo.listRecords'))!;
+    expect(xrpcHeader(list, 'Authorization')).toBe('Bearer jwt-1');
+    const query = new URL(list.url).searchParams;
+    expect(query.get('repo')).toBe('did:plc:abc');
+    expect(query.get('collection')).toBe('site.standard.publication');
+  });
+
+  it('publication が作れなくても告知は通る（媒体名の無いカード）', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    stubBluesky({
+      'com.atproto.repo.listRecords': () => new Response('upstream down', { status: 502 }),
+    });
+
+    const result = await announceWithSite();
+
+    expect(result.uri).toBe(AT_URI);
+    expect('associatedRefs' in sentRecord().embed.external).toBe(false);
+    expect(result.standardSite).toEqual({ publicationUri: null, documentUri: null });
+    expect(sentRecords('site.standard.document')).toHaveLength(0);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('publication'));
+  });
+
+  it('投稿が失敗したら、作った document を消してから失敗を返す', async () => {
+    stubBluesky({
+      'com.atproto.repo.createRecord': (call) => {
+        const { collection } = JSON.parse(call.body) as { collection: string };
+        if (collection === 'app.bsky.feed.post') return new Response('upstream down', { status: 502 });
+        return Response.json(
+          collection === 'site.standard.publication'
+            ? { uri: PUBLICATION_URI, cid: PUBLICATION_CID }
+            : { uri: DOCUMENT_URI, cid: DOCUMENT_CID },
+        );
+      },
+    });
+
+    const error = await announceWithSite().catch((e: unknown) => e);
+
+    expect((error as BlueskyError).step).toBe('post');
+    const deleted = xrpcCalls().filter((c) => c.url.endsWith('/xrpc/com.atproto.repo.deleteRecord'));
+    expect(deleted.map((c) => JSON.parse(c.body))).toEqual([
+      { repo: 'did:plc:abc', collection: 'site.standard.document', rkey: '3kdoc' },
+    ]);
+  });
+
+  it('document を消せなくても、元の失敗（post）を返す', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    stubBluesky({
+      'com.atproto.repo.createRecord': (call) => {
+        const { collection } = JSON.parse(call.body) as { collection: string };
+        if (collection === 'app.bsky.feed.post') return new Response('upstream down', { status: 502 });
+        return Response.json({ uri: DOCUMENT_URI, cid: DOCUMENT_CID });
+      },
+      'com.atproto.repo.deleteRecord': () => new Response('nope', { status: 500 }),
+    });
+
+    const error = await announceWithSite().catch((e: unknown) => e);
+    expect((error as BlueskyError).step).toBe('post');
+    expect((error as BlueskyError).message).toContain('502');
+  });
+
+  it('document だけ作れなければ publication は返す（次の告知で使い回す）', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    stubBluesky({
+      'com.atproto.repo.createRecord': (call) => {
+        const { collection } = JSON.parse(call.body) as { collection: string };
+        if (collection === 'site.standard.document') return new Response('nope', { status: 400 });
+        return Response.json(
+          collection === 'site.standard.publication'
+            ? { uri: PUBLICATION_URI, cid: PUBLICATION_CID }
+            : { uri: AT_URI, cid: 'bafycid' },
+        );
+      },
+    });
+
+    const result = await announceWithSite();
+
+    expect(result.uri).toBe(AT_URI);
+    // publication だけでは AppView は何も出さないので、片方だけの参照は入れない。
+    expect('associatedRefs' in sentRecord().embed.external).toBe(false);
+    expect(result.standardSite).toEqual({ publicationUri: PUBLICATION_URI, documentUri: null });
   });
 });
 

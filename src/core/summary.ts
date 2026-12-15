@@ -55,6 +55,38 @@ export function postDescription(post: {
 }
 
 /**
+ * 本文全体の平文。**standard.site の `textContent` に入れる**（読了時間の計算に使われる）。
+ *
+ * 段落・見出し・表のセルを 1 つずつ取り出し、空行で区切る。説明文と同じく、画像の
+ * alt と脚注の番号は落とす。コードは本文の一部なので残す（`textOf` は説明に入れない
+ * ために落としている）。
+ */
+export function plainText(bodyMd: string): string {
+  return blocksOf(parser.parse(bodyMd).children)
+    .map((text) => collapse(text).trim())
+    .filter((text) => text !== '')
+    .join('\n\n');
+}
+
+/** 文字を持つブロックの文字列を、出てくる順に並べる。入れ物は中に入る。 */
+function blocksOf(nodes: readonly Nodes[]): string[] {
+  return nodes.flatMap((node): string[] => {
+    switch (node.type) {
+      case 'paragraph':
+      case 'heading':
+      case 'tableCell':
+        return [textOf(node)];
+      case 'code':
+        return [node.value];
+      case 'html':
+        return [];
+      default:
+        return 'children' in node ? blocksOf(node.children) : [];
+    }
+  });
+}
+
+/**
  * 最初の段落の文字列。見つからなければ null。
  *
  * 見出し・コード・水平線・表・生 HTML・各種の定義は**型で分かる**ので飛ばす。

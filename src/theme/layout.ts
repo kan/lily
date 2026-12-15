@@ -60,7 +60,7 @@ export async function layout(
   body: HtmlEscapedString | Promise<HtmlEscapedString>,
   text: Text,
 ): Promise<string> {
-  const { site, urls, canonicalUrl, jsonLd, webMcp } = context;
+  const { site, urls, canonicalUrl, jsonLd, webMcp, standardDocument } = context;
   const title = pageTitle(site.name, options.page);
   const description = options.description ?? site.description;
   const brand = options.brandIsHeading ? 'h1' : 'p';
@@ -115,6 +115,11 @@ export async function layout(
     <!-- WebMCP。検索と記事の読み出しを、ページの道具として登録する。中身は core が
          組んでエスケープ済み。WebMCP の無いブラウザでは何もしない。 -->
     ${webMcp == null ? '' : html`<script>${raw(webMcp)}</script>`}
+    <!-- standard.site の document（Bluesky へ告知した記事だけ）。記事とレコードの
+         結びつきを、standard.site を読むサービスが確かめるのに使う。 -->
+    ${standardDocument == null
+      ? ''
+      : html`<link rel="site.standard.document" href="${standardDocument}" />`}
   </head>
   <body>
     <div class="wrap">

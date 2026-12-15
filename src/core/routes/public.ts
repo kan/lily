@@ -58,12 +58,17 @@ export function publicRoutes(config: PageConfig): Hono<Env> {
   // WebMCP の登録も設定だけで決まる。それ自身の URL を持つページにだけ置く
   // （プレビューは下書きを見るためのページなので、道具を出さない）。
   const webMcp = webMcpScript(urls, agentFeatures(config));
-  const context = (canonicalUrl: string | null, jsonLd: string | null): PageContext => ({
+  const context = (
+    canonicalUrl: string | null,
+    jsonLd: string | null,
+    standardDocument: string | null = null,
+  ): PageContext => ({
     site: config.site,
     urls,
     canonicalUrl,
     jsonLd,
     webMcp: canonicalUrl === null ? null : webMcp,
+    standardDocument,
   });
 
   // 404 は `Accept` を自分で読む。**記事・一覧・タグ・404 が HTML と Markdown を
@@ -232,8 +237,9 @@ export function publicRoutes(config: PageConfig): Hono<Env> {
     ]);
     const view = toPostView(urls, resolved, resolved.canonical_path, tags, html, ogp);
     const jsonLd = postJsonLd(config.site, urls, view, self);
+    const page = context(self, jsonLd, resolved.standard_document_uri);
 
-    return respond(format, await theme.post(context(self, jsonLd), view), { self });
+    return respond(format, await theme.post(page, view), { self });
   });
 
   return app;
