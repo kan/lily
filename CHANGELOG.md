@@ -9,6 +9,18 @@ Versions up to 0.5.2 are listed on the
 
 ## [Unreleased]
 
+### Changed
+
+- **lily now depends on hono 5** (it was hono 4). Nothing changes for a blog that exports
+  `lily.fetch`, as the template and the docs do.
+  - **hono 5 requires Node.js 22.12 or later.** On an older Node, `npm install` warns
+    (`EBADENGINE`). Deploys are not affected: the Worker runs on workerd, not on your Node.
+  - `createLily()` now returns a hono 5 `Hono` app. If you mount it into a hono 4 app of
+    your own with `app.route()`, TypeScript reports the two `Hono` types as incompatible.
+    Upgrade your hono to 5, or export `lily.fetch` instead.
+  - A theme of your own that imports `hono/html` from its own hono 4 keeps working. Your
+    Worker then bundles both versions of hono; upgrade yours to 5 to bundle one.
+
 ## [0.8.0] - 2026-12-06
 
 ### Changed
