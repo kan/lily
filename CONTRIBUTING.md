@@ -46,6 +46,13 @@ decision via `PageConfig.assets`, so lily ships no images at all.
 `migrations_dir` at `node_modules/@kanf/lily/migrations`, so a migration that lands in a
 release is a migration someone else will run.
 
+**lily also applies them itself** (`src/core/db/migrate.ts`), for setups that cannot run
+`wrangler d1 migrations apply`. It reads them from `src/core/db/d1-migrations.ts`, which is
+generated from `migrations/`: **after adding a migration, run `npm run migrations:embed`
+and commit the result.** A test fails if it is out of date. Nothing in the build runs it for
+you: CI builds before it tests, so a build that regenerated the file would hide a commit that
+forgot it.
+
 **`src/index.ts` is the boundary.** Anything not exported from it is free to move; anything
 exported from it needs a thought about who is importing it.
 
@@ -55,7 +62,10 @@ exported from it needs a thought about who is importing it.
 migrations/   D1 migrations, plain SQL. The only definition of the schema
 bin/          **Ships.** lily: `npx @kanf/lily init` writes a new blog from template/.
               lily-assets: merges a consumer's public/ and the prebuilt admin UI into one
-              directory. Plain .mjs because they run on Node, unlike dist/lib
+              directory (the merge itself is assets.mjs, shared with vite/).
+              Plain .mjs because they run on Node, unlike dist/lib
+vite/         **Ships.** The Vite plugin (`@kanf/lily/vite`): the same merge, made
+              Vite's publicDir. Plain .mjs with a hand-written .d.ts, for the same reason
 template/     A minimal consumer project. **Ships too** (init copies it from the package,
               so a scaffolded blog matches the lily that made it), except its
               package-lock.json — that one is committed for the Deploy to Cloudflare
@@ -84,7 +94,8 @@ src/
   theme/      The default theme. A Theme implementation with no site-specific value
   admin/      The Vue admin UI. Built separately (vite) into dist/admin
 scripts/      **None of these ship.** test-assets.mjs (test images), clean-lib.mjs
-              (cleaning dist/lib before tsc writes it),
+              (cleaning dist/lib before tsc writes it), embed-migrations.mjs
+              (migrations/ → src/core/db/d1-migrations.ts),
               check-fresh.mjs (is dist/lib older than src? consumers call it),
               tagpr/ (the release scripts; a subtree of kan/tagpr-scripts)
 test/         Vitest. Must pass knowing nothing about any consumer

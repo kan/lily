@@ -45,7 +45,9 @@ export default defineConfig(
   // Worker 側。**型情報を使う。**
   {
     files: ['**/*.ts'],
-    ignores: ['src/admin/**', 'vite.config.ts', 'template/**'],
+    // `vite/index.d.ts` は Vite のプラグイン（Node で読まれる `.mjs`）の手書きの型で、
+    // Workers 向けの `tsconfig.json` には入らない。構文だけを下の項で見る
+    ignores: ['src/admin/**', 'vite.config.ts', 'template/**', 'vite/**'],
     extends: [js.configs.recommended, tseslint.configs.recommendedTypeChecked],
     languageOptions: {
       parserOptions: {
@@ -96,7 +98,7 @@ export default defineConfig(
   // **構文の規則だけ。** テンプレートは自分の `tsconfig.json` と `Env`（`wrangler
   // types` の生成物）を持つ別プロジェクトなので、lily の型情報からは見えない。
   {
-    files: ['src/admin/**/*.{ts,vue}', 'vite.config.ts', 'template/**/*.ts'],
+    files: ['src/admin/**/*.{ts,vue}', 'vite.config.ts', 'template/**/*.ts', 'vite/**/*.ts'],
     // **`flat/essential` まで。** その上（`flat/recommended`）の大半は整形の規則
     // （属性を 1 行に何個まで、など）で、このリポジトリはフォーマッタを入れていない。
     // 機械が決めた形を人手で揃える仕事にしかならない。

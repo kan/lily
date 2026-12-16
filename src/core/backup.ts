@@ -14,6 +14,7 @@
  * （`DESIGN.md` の「記事の入れ方」）。機械が通れる口を開けるより、Worker 自身の
  * Cron Trigger から D1 と R2 を直に読む方が、開ける穴が 1 つ少ない。
  */
+import { ensureMigrated } from './db/migrate.ts';
 import { exportArchive, logExportWarnings } from './transfer/index.ts';
 
 /**
@@ -55,6 +56,9 @@ export async function runBackup(
   backup: R2Bucket,
   options: BackupOptions,
 ): Promise<BackupResult> {
+  // **cron は fetch を通らない**ので、ここでも当てる。lily を上げた直後、要求が 1 つも
+  // 来ないうちに cron が走ると、新しいコードが古いスキーマを読むことになる。
+  await ensureMigrated(db);
   const result = await exportArchive(db, media);
   logExportWarnings('backup', result.warnings);
 

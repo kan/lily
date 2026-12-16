@@ -96,6 +96,7 @@ Only what `src/index.ts` exports. Do not reach into `src/core/`.
 | `@kanf/lily/paths` | URL construction and post-path rules. **Uses no Workers types**, so Node can import it |
 | `@kanf/lily/zip` | Reading and writing the portable archive. Same, which is what makes it usable from an E2E fixture loader |
 | `@kanf/lily/test-support` | Runs the migrations inside a consumer's Vitest. **Imports `cloudflare:test`**, so production code must not touch it |
+| `@kanf/lily/vite` | The Vite plugin (`lilyAssets()`) that merges `public/` and the admin UI into Vite's `publicDir`. **Runs on Node**, from `vite.config.ts` ([Adding lily to a Worker you already have](./existing-worker.md)) |
 
 **What ships is `tsc` output — `.js` + `.d.ts` (`dist/lib`); `src/` is not in the package.**
 Shipping sources would apply *your* tsconfig to lily's code, so anyone stricter than lily
