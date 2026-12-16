@@ -46,7 +46,7 @@ jobs:
 
       # **`lily init` が作った木が、その版の lily で通ること。**
       #
-      # init は `config.ts` / `wrangler.jsonc` / `package.json` の行を名指しで
+      # init は `config.ts` / `cloudflare.config.ts` / `package.json` の行を名指しで
       # 書き換える。見つからなければ落ちるようにしてあるが、**誰も init を
       # 回さないと publish まで気付けない。** 書けたかだけを見ても足りない ——
       # 構文として壊れた値を埋めても、型検査まで行かないと分からない。
@@ -55,16 +55,17 @@ jobs:
       # publish 済みの版に当たるので、いま直したものを検証できない。`prepack` が
       # 走るので、雛形の `gitignore` もこの経路で作られる。
       #
-      # CLAUDE.md に書いてある手作業（pack → install → build && typecheck）と
-      # 同じことを、init の出力に対して回している。
+      # CLAUDE.md に書いてある手作業（pack → install → typecheck → `cf deploy --dry-run`）と
+      # 同じことを、init の出力に対して回している。`cf deploy` が `vite build` を走らせるので、
+      # `lilyAssets()` のビルドもここで通る。どちらもログインは要らない
       - name: lily init の出力が通ることを見る
         run: |
           npm pack --pack-destination "$RUNNER_TEMP"
           node bin/lily.mjs init "$RUNNER_TEMP/init-smoke" --yes --no-install
           cd "$RUNNER_TEMP/init-smoke"
           npm install --no-audit --no-fund "$RUNNER_TEMP"/kanf-lily-*.tgz
-          npm run build
           npm run typecheck
+          npx cf deploy --dry-run
 
   # **雛形（`template/`）を、その `package-lock.json` のまま入れて通るか。** Deploy to Cloudflare の
   # ボタンと同じく `npm ci` で入れる。上の `test` の init の検査は手元の tgz を入れるので、
@@ -91,9 +92,8 @@ jobs:
         working-directory: template
         run: |
           npm ci --no-audit --no-fund
-          npm run build
           npm run typecheck
-          npx wrangler deploy --dry-run
+          npx cf deploy --dry-run
 
   # **雛形の lily を上げる Dependabot の PR を、`test` と `template-lock` が通ったら squash でマージする。**
   # Deploy to Cloudflare のボタンは main の `template/` を lock ごと使うので、マージを待つ間は

@@ -42,7 +42,7 @@
     "lily": "bin/lily.mjs",
     "lily-assets": "bin/lily-assets.mjs"
   },
-  "//files": "migrations は利用側の wrangler.jsonc が migrations_dir で直接指す (コピーしない)。dist/lib が配る本体、dist/admin はビルド済みの管理画面、bin は利用側のビルドが呼ぶコマンド、vite は利用側の vite.config.ts が読むプラグイン (bin/assets.mjs を使う)、template は `lily init` が書き出す雛形。**雛形のロックは配らない** —— publish の時点では 1 つ前の版を指しているので、init が package.json だけ今の版に書き換えると噛み合わない (利用側は npm install で解決する)",
+  "//files": "migrations は wrangler の構成の利用側が wrangler.jsonc の migrations_dir で直接指す (コピーしない。Worker が当てる分は dist/lib に埋め込んである)。dist/lib が配る本体、dist/admin はビルド済みの管理画面、bin は利用側のビルドが呼ぶコマンド、vite は利用側の vite.config.ts が読むプラグイン (bin/assets.mjs を使う)、template は `lily init` が書き出す雛形。**雛形のロックは配らない** —— publish の時点では 1 つ前の版を指しているので、init が package.json だけ今の版に書き換えると噛み合わない (利用側は npm install で解決する)",
   "files": [
     "dist/lib",
     "migrations",

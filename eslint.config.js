@@ -28,11 +28,13 @@ export default defineConfig(
   globalIgnores([
     '**/dist/**',
     '**/.wrangler/**',
-    // どちらも wrangler の生成物（git 管理外）。**`**/` を付ける** ——
-    // `template/` でも `wrangler types` が走るので、根のものだけ外しても
-    // あちらが残る。
+    // どちらも wrangler の生成物（git 管理外）。根の `wrangler.jsonc` から作る。
+    // `**/` は、雛形が wrangler だったころの名残の生成物（`template/` の下）も外すため。
     '**/worker-configuration.d.ts',
     '**/build-types.d.ts',
+    // cf と Vite の作業場所（ビルドの出力、ローカルの D1、`cf workers types` の型）。
+    // `template/` の `npm run typecheck` や `npm run dev` が作る（git 管理外）
+    '**/.cloudflare/**',
   ]),
 
   // ビルドと開発の道具。Node で走る素の JS。
@@ -95,7 +97,7 @@ export default defineConfig(
   },
 
   // 管理画面（`.ts` と `.vue`）とそのビルド設定、それと利用側のテンプレート。
-  // **構文の規則だけ。** テンプレートは自分の `tsconfig.json` と `Env`（`wrangler
+  // **構文の規則だけ。** テンプレートは自分の `tsconfig.json` と `Env`（`cf workers
   // types` の生成物）を持つ別プロジェクトなので、lily の型情報からは見えない。
   {
     files: ['src/admin/**/*.{ts,vue}', 'vite.config.ts', 'template/**/*.ts', 'vite/**/*.ts'],

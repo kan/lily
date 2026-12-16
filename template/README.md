@@ -10,19 +10,27 @@ it, and no Vue toolchain on your side.
 
 ## Deploying with the button
 
-The button copies this directory into a repository of your own, creates the D1 database and
-the R2 bucket from the bindings in `wrangler.jsonc`, asks for the secrets listed in
-`.dev.vars.example` (that is where the `ADMIN_PASSWORD` field comes from), and runs
-`npm run deploy` — which applies lily's migrations and then deploys.
+The button copies this directory into a repository of your own, asks for the secrets listed
+in `.dev.vars.example` (that is where the `ADMIN_PASSWORD` field comes from), builds it
+(`cf build`) and deploys it (`cf deploy`). The first deploy creates the D1 database and the R2
+bucket, named after the Worker (`<Worker name>-db` and `<Worker name>-media`). lily creates its
+tables itself on the first request.
 
 **Give `ADMIN_PASSWORD` 12 characters or more.** Nothing on the deploy screen checks it, and
 a shorter one is refused afterwards: the site serves fine, but `/admin/` opens onto a notice
 instead of a login form. Getting out of that takes two steps — replace the secret (Settings →
-Variables and Secrets on the Worker, or `npx wrangler secret put ADMIN_PASSWORD`) **and deploy
-again**, because the Worker that is running keeps the old value until the next deployment.
+Variables and Secrets on the Worker, or `npx cf workers secrets update ADMIN_PASSWORD`) **and
+deploy again**, because the Worker that is running keeps the old value until the next
+deployment. **If the screen never asked for it**, set it the same way: until it is set,
+`/admin/` stays shut.
 
 **A Cloudflare account is all it needs.** Nothing has to be created beforehand, and no
-resource ID is ever pasted into the repository: the bindings are referenced by name.
+resource name or ID is ever written into the repository: the bindings in
+`cloudflare.config.ts` carry neither, which is also why a second blog made with the button in
+the same account gets a database and a bucket of its own.
+
+The Worker takes the name you give it on the setup screen, and keeps it on every later push;
+the `name` in `cloudflare.config.ts` stays `my-blog` and is not used.
 
 Afterwards, set `site.url` in `src/config.ts` to the URL you are actually serving from (your
 domain, or the `*.workers.dev` one) and push — it is the origin every absolute URL in the
@@ -49,12 +57,11 @@ either, because posts live in D1.
 ```bash
 npm install
 cp .dev.vars.example .dev.vars   # put a password in ADMIN_PASSWORD (12 characters or more)
-npm run db:migrate:local         # create the tables in the local D1
-npm run dev                      # http://localhost:8787
+npm run dev                      # http://localhost:5173
 ```
 
-The admin UI is at `/admin/`. Without a password in `.dev.vars` it still opens locally: lily
-falls back to the `localhostOnly` adapter, which only lets a request through when the host is
+The local D1 and R2 live in `.cloudflare/state`. The admin UI is at `/admin/`. Without a
+password in `.dev.vars` it still opens locally: lily falls back to the `localhostOnly` adapter, which only lets a request through when the host is
 `localhost` or `127.0.0.1`. **That fallback cannot pass in production**, so forgetting the
 secret does not leave the door open — it leaves it shut.
 
@@ -63,17 +70,30 @@ secret does not leave the door open — it leaves it shut.
 Without the button, the same thing by hand:
 
 ```bash
-npx wrangler login
-npm run deploy:first                      # the first time only (see below)
-npx wrangler secret put ADMIN_PASSWORD    # 12 characters or more
+npx cf auth login
+npm run deploy -- --secrets-file .dev.vars   # the first time only (see below)
 ```
 
 Every deploy after that is `npm run deploy`.
 
-**The two are not the same order, on purpose.** The D1 database and the R2 bucket are created
-during the first `wrangler deploy`, from the bindings in `wrangler.jsonc`, so on the first run
-there is nothing to migrate yet and the deploy has to come first. From then on the migrations
-run **before** the deploy, so new code never meets an old schema.
+**The first deploy takes the password from a file.** `cloudflare.config.ts` declares
+`ADMIN_PASSWORD`, so cf will not create the Worker without it, and a Worker that does not exist
+yet cannot be given a secret beforehand. `--secrets-file` uploads only the names declared
+there, so put the password in `.dev.vars` (12 characters or more) first. From then on deploys
+keep the secrets the Worker has; replace one with `npx cf workers secrets update <NAME>`.
+
+There is no migration step. After each deploy, lily applies whatever migrations the database
+is missing on the first request, before anything else runs.
+
+### Announcing on Bluesky (optional)
+
+```bash
+npx cf workers secrets update BLUESKY_IDENTIFIER
+npx cf workers secrets update BLUESKY_APP_PASSWORD   # an App Password, not your account password
+```
+
+These two are declared in `cloudflare.config.ts` only for `npm run dev`, because a declared
+secret is one every deploy requires. Deploys keep them all the same.
 
 ## What is where
 
@@ -82,12 +102,13 @@ run **before** the deploy, so new code never meets an old schema.
 | `src/config.ts` | **Everything site-specific**: name, URL, language, time zone, OGP image, which auth adapter, Bluesky |
 | `src/index.ts` | The Worker entry point. Two lines, unless you add a scheduled backup |
 | `public/` | Files served at the site root (`favicon.ico`, `ogp.png`, …). Create it if you need it, and list the names in `assets` in `src/config.ts` |
-| `wrangler.jsonc` | Bindings and the assets directory |
+| `cloudflare.config.ts` | The Worker: its name, the bindings, the secrets it takes |
+| `vite.config.ts` | The build. `lilyAssets()` serves `public/` and lily's admin UI |
 | `.dev.vars.example` | The secrets this blog takes. Also what the *Deploy to Cloudflare* screen asks for |
 
-`npm run build` merges `public/` and lily's prebuilt admin UI into `dist/`, which is what
-`wrangler.jsonc` serves. It is a single command (`lily-assets`) that ships with lily, because
-lily is what knows where its admin build lives.
+`lilyAssets()` merges `public/` and lily's prebuilt admin UI and hands the result to Vite as
+its `publicDir`, in `npm run dev` and in every build. It ships with lily (`@kanf/lily/vite`),
+because lily is what knows where its admin build lives.
 
 ## Writing posts
 
@@ -104,7 +125,8 @@ site generator — use the export and import in the admin UI: a zip of
 
 A daily copy of that same portable archive, in a second R2 bucket:
 
-1. Add the bucket and a cron trigger in `wrangler.jsonc` (the commented block at the bottom).
+1. Add the bucket and a cron trigger in `cloudflare.config.ts` (the commented block at the
+   bottom of `env`).
 2. Turn `src/index.ts` into a handler with a `scheduled` function:
 
 ```ts
@@ -125,7 +147,7 @@ however long the cron was down.
 
 ## Images through Cloudflare Images (optional)
 
-Add `"images": { "binding": "IMAGES" }` to `wrangler.jsonc` and `media: { images: true }` to
+Add `IMAGES: bindings.images()` to `env` in `cloudflare.config.ts` and `media: { images: true }` to
 the config. Attachments are then converted to AVIF or WebP at delivery time, **and fall back
 to the original** on any failure. The URLs do not change either way, so turning it off later
 rewrites nothing.

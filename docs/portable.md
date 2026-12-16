@@ -103,6 +103,17 @@ posts, exporting in ranges becomes necessary.
 
 `runBackup` writes a portable archive to a second R2 bucket. Wire it to a Cron Trigger:
 
+```ts
+// cloudflare.config.ts (import `triggers` from 'cf/config' too)
+triggers: [triggers.scheduled({ schedule: '30 18 * * *' })],
+env: {
+  // ...the bindings you have, then:
+  BACKUP: bindings.r2(),
+},
+```
+
+With wrangler, the same in `wrangler.jsonc`:
+
 ```jsonc
 // wrangler.jsonc
 "r2_buckets": [

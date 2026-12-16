@@ -151,6 +151,35 @@ lily のソースは相対 import に `.ts` を付ける（250 箇所近い）�
   - 合わせる処理は `lily-assets` と共有する（`bin/assets.mjs`）。`lily-assets` は
     wrangler の構成のために残す
 
+### 雛形を Vite と cf へ移した（issue #95）
+
+上の 2 つを 0.10.0 で出してから、雛形と `init` を切り替えた。`wrangler.jsonc` と wrangler の
+依存は雛形から無くなり、`cloudflare.config.ts` と `vite.config.ts`（`lilyAssets()` と
+`server.fs.deny`）になった。
+
+- **D1 と R2 には名前を書かない**（`bindings.d1()`、`bindings.r2()`）。cf が最初のデプロイで
+  `<Worker の名前>-db` と `<Worker の名前>-media` を作る。`init` が埋めるのも Worker の名前
+  だけになった（前は D1 と R2 とバックアップのバケットの名前も埋めていた）
+- **`ADMIN_PASSWORD` は `bindings.secret()` で宣言する。** cf は宣言した secret を必須として
+  扱い、それが無いまま Worker を作らない。cf の `deploy` がそう検査する。まだ無い Worker には
+  `cf workers secrets update` も使えないので、手元からの最初のデプロイは
+  `--secrets-file .dev.vars` で渡す。パスワードの無い lily は本番で管理画面が開かないので、
+  必須にして失うものは無い
+- **Bluesky の 2 つは development でだけ宣言する。** 宣言すると、使わない人のデプロイまで
+  止まる。宣言しなくても、デプロイは Worker にある secret を残す。cf の `deploy` は
+  `keepSecrets: true` で上げている。`vite dev` は宣言した名前の値しか `.dev.vars` から
+  読まないので、手元で試せるように development では宣言する。`config.ts` の `Secrets`
+  型は、どちらの場合も「無いことがある」を型に残すために置いたまま
+- **`.dev.vars.example` の名前は変えない**（wema-kake は `.dev.vars.sample` に変えた）。
+  cf の repo でもボタンはこのファイルを読み、キーごとに入力欄を出す。lily は
+  `ADMIN_PASSWORD` をそこで尋ねてほしい。値は空のまま保つ（見本の値を書くと、利用者に
+  見えないままその値で本番が動く）
+- `init` の検査（CI）と雛形の lock の検査は、`npm run typecheck` と `cf deploy --dry-run`
+  にした。`cf workers types` と `cf deploy --dry-run` は、どちらもログインなしで通る。`cf deploy` が
+  `vite build` を走らせるので、`lilyAssets()` のビルドもここで通る
+- 前の雛形の利用者は、移さなくても今のまま動く。移す手順は `docs/moving-to-vite.md`
+  （wema-kake の `docs/package.md`「wrangler の構成から移す」を下敷きにした）
+
 ## 描画（`core/render/`）
 
 ```

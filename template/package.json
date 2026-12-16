@@ -4,24 +4,22 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "//dev": "build and migrate first: neither dist/ (assets.directory) nor the local D1 is in git, so a fresh clone has neither. Without them wrangler refuses to start, or the public pages 500 with D1_ERROR: no such table",
-    "dev": "npm run build && npm run db:migrate:local && wrangler dev",
-    "//build": "merge what gets served into dist/. wrangler.jsonc points assets.directory at it, so dev and deploy both need it. lily-assets ships with @kanf/lily",
-    "build": "lily-assets dist public",
-    "//deploy": "every deploy after the first. Migrations run before wrangler deploy, so new code never meets an old schema",
-    "deploy": "npm run build && npm run db:migrate && wrangler deploy",
-    "//deploy:first": "the first deploy only. D1 and R2 are created from the bindings during wrangler deploy, so there is nothing to migrate until it has run once",
-    "deploy:first": "npm run build && wrangler deploy && npm run db:migrate",
-    "db:migrate": "wrangler d1 migrations apply DB --remote",
-    "db:migrate:local": "wrangler d1 migrations apply DB --local",
-    "typecheck": "wrangler types && tsc --noEmit"
+    "//dev": "the dev server (http://localhost:5173). lily applies its D1 migrations to the local database on the first request",
+    "dev": "vite",
+    "//build": "vite merges public/ and lily's admin UI (lilyAssets() in vite.config.ts) and builds the Worker into .cloudflare/output",
+    "build": "vite build",
+    "//deploy": "builds and deploys. The first deploy creates D1 and R2 and needs ADMIN_PASSWORD (README). lily applies its migrations on the first request after each deploy",
+    "deploy": "cf deploy",
+    "typecheck": "cf workers types && tsc --noEmit"
   },
-  "//dependencies": "the CMS itself. The admin UI, the migrations and lily-assets all ship inside it, so this is the only one",
+  "//dependencies": "the CMS itself. The admin UI, the migrations and the Vite plugin all ship inside it, so this is the only one",
   "dependencies": {
-    "@kanf/lily": "^0.9.0"
+    "@kanf/lily": "^0.10.0"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.1.0",
+    "cf": "^1.1.0",
     "typescript": "^6.0.3",
-    "wrangler": "^4.149.0"
+    "vite": "^8.4.4"
   }
 }

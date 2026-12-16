@@ -1,11 +1,11 @@
 node_modules/
 
-# What `npm run build` produces: `public/` and lily's admin UI, merged.
-dist/
-
-# wrangler's workspace and generated types.
-.wrangler/
-worker-configuration.d.ts
+# cf's and Vite's workspace: the build output, the local D1 and R2, the generated types.
+.cloudflare/
 
 # **Your local secrets.** Copy `.dev.vars.example` and fill it in.
 .dev.vars
+.dev.vars.*
+!.dev.vars.example
+.env
+.env.*

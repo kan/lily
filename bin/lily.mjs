@@ -5,7 +5,7 @@
  *   npx @kanf/lily init [directory]
  *
  * **ブログ 1 つ分のディレクトリを作る。** 中身は同梱している `template/` で、
- * 対話で聞いた値を `src/config.ts` と `wrangler.jsonc` に埋めてから書き出す。
+ * 対話で聞いた値を `src/config.ts` と `cloudflare.config.ts` に埋めてから書き出す。
  *
  * **Deploy to Cloudflare のボタンとの違いはそこ。** あちらは押せば動くが、
  * サイト名も公開 URL も既定のままで、直すには repo を触ることになる（#11）。
@@ -135,13 +135,10 @@ async function write(target, site, slug) {
     ].reduce((text, [from, to]) => replaceOnce(text, from, to), source),
   );
 
-  await edit(join(target, 'wrangler.jsonc'), (source) =>
-    [
-      ['"name": "my-blog",', `"name": "${slug}",`],
-      ['"database_name": "my-blog",', `"database_name": "${slug}",`],
-      ['"bucket_name": "my-blog-media"', `"bucket_name": "${slug}-media"`],
-      ['"my-blog-backup"', `"${slug}-backup"`],
-    ].reduce((text, [from, to]) => replaceOnce(text, from, to), source),
+  // **埋めるのは Worker の名前だけ。** D1 と R2 は名前を書かず、cf が最初のデプロイで
+  // `<Worker の名前>-db` と `<Worker の名前>-media` を作る（雛形のコメント）。
+  await edit(join(target, 'cloudflare.config.ts'), (source) =>
+    replaceOnce(source, "    name: 'my-blog',", `    name: ${quote(slug)},`),
   );
 
   await edit(join(target, 'package.json'), async (source) => {
@@ -180,18 +177,17 @@ function printNextSteps(directory, installed, hasPassword) {
     `cd ${directory}`,
     ...(installed ? [] : ['npm install']),
     ...(hasPassword ? [] : ['cp .dev.vars.example .dev.vars   # and fill in ADMIN_PASSWORD']),
-    'npm run dev                      # http://localhost:8787',
+    'npm run dev                      # http://localhost:5173',
   ];
-  const secret = hasPassword
-    ? '  npx wrangler secret put ADMIN_PASSWORD   # the same one you just chose'
-    : '  npx wrangler secret put ADMIN_PASSWORD';
+  // **最初のデプロイは secret をファイルで渡す**（理由は雛形の `cloudflare.config.ts`）。
+  const first = `npm run deploy -- --secrets-file .dev.vars   # the first time${hasPassword ? ': the password you just chose' : ''}`;
 
   process.stdout.write(`\nNext:\n\n${steps.map((step) => `  ${step}`).join('\n')}\n
 Deploying takes a Cloudflare account and nothing else:
 
-  npx wrangler login
-  npm run deploy:first
-${secret}
+  npx cf auth login
+  ${first}
+  npm run deploy                               # every time after that
 
 The README in the new directory has the rest.\n`);
 }
@@ -238,12 +234,12 @@ async function restoreGitignore(target) {
 }
 
 /**
- * 生成物と手元の物は持っていかない。**`npm run dev` が作り直すもの**（`dist/`・
- * `worker-configuration.d.ts`・`.wrangler/`）と、手元の secret（`.dev.vars`）。
+ * 生成物と手元の物は持っていかない。**cf と Vite が作り直すもの**（`.cloudflare/`。
+ * ビルドの出力、ローカルの D1 と R2、生成した型）と、手元の secret（`.dev.vars`）。
  * ロックは同梱していないが、repo から直に走らせたときのために除いておく。
  */
 function packableOnly(source) {
-  return !/[\\/](node_modules|dist|\.wrangler|package-lock\.json|\.dev\.vars|worker-configuration\.d\.ts)$/.test(
+  return !/[\\/](node_modules|\.cloudflare|package-lock\.json|\.dev\.vars(?!\.example$)[^\\/]*|\.env[^\\/]*)$/.test(
     source,
   );
 }

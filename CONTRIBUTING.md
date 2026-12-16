@@ -42,14 +42,14 @@ and an OGP image). **`pretest` does not build `dist/lib`** — lily's own tests 
 directly. Those test assets are **not in the package**: what to serve is the consumer's
 decision via `PageConfig.assets`, so lily ships no images at all.
 
-**The migrations are the only definition of the schema.** Consumers point
+**The migrations are the only definition of the schema.** Consumers built with wrangler point
 `migrations_dir` at `node_modules/@kanf/lily/migrations`, so a migration that lands in a
 release is a migration someone else will run.
 
 **lily also applies them itself** (`src/core/db/migrate.ts`), for setups that cannot run
-`wrangler d1 migrations apply`. It reads them from `src/core/db/d1-migrations.ts`, which is
-generated from `migrations/`: **after adding a migration, run `npm run migrations:embed`
-and commit the result.** A test fails if it is out of date. Nothing in the build runs it for
+`wrangler d1 migrations apply`, the template among them (Vite and cf, no database ID). It
+reads them from `src/core/db/d1-migrations.ts`, which is generated from `migrations/`:
+**after adding a migration, run `npm run migrations:embed` and commit the result.** A test fails if it is out of date. Nothing in the build runs it for
 you: CI builds before it tests, so a build that regenerated the file would hide a commit that
 forgot it.
 
@@ -66,7 +66,8 @@ bin/          **Ships.** lily: `npx @kanf/lily init` writes a new blog from temp
               Plain .mjs because they run on Node, unlike dist/lib
 vite/         **Ships.** The Vite plugin (`@kanf/lily/vite`): the same merge, made
               Vite's publicDir. Plain .mjs with a hand-written .d.ts, for the same reason
-template/     A minimal consumer project. **Ships too** (init copies it from the package,
+template/     A minimal consumer project, built with Vite and cf (cloudflare.config.ts,
+              vite.config.ts). **Ships too** (init copies it from the package,
               so a scaffolded blog matches the lily that made it), except its
               package-lock.json — that one is committed for the Deploy to Cloudflare
               button, which installs with npm ci from GitHub
