@@ -154,8 +154,19 @@ lily のソースは相対 import に `.ts` を付ける（250 箇所近い）�
 ### 雛形を Vite と cf へ移した（issue #95）
 
 上の 2 つを 0.10.0 で出してから、雛形と `init` を切り替えた。`wrangler.jsonc` と wrangler の
-依存は雛形から無くなり、`cloudflare.config.ts` と `vite.config.ts`（`lilyAssets()` と
-`server.fs.deny`）になった。
+依存は雛形から無くなり、`cloudflare.config.ts` と `vite.config.ts`（`lilyAssets()`）になった。
+
+- **`vite.config.ts` に `server.fs.deny` を書かない。** wema-kake の雛形は、開発サーバが
+  `GET /.dev.vars` に中身を返すのを塞ぐために書いていて、lily も最初はそれに倣った。
+  ところが `@cloudflare/vite-plugin`（2.0.3 にも 2.1.0 にもある）が、`.dev.vars`、
+  `.dev.vars.*`、`.cloudflare/`、`.wrangler/` を自分で `deny` に足していた。Vite は
+  プラグインが返した配列を利用側の配列に継ぎ足すので、雛形の一覧は重複でしかない。
+  しかも Vite 8 の既定より古い写し（`.npmrc` や `*.key` が無い）だった。プラグインも
+  雛形の一覧も無い状態で、`/.dev.vars`、`?raw`、`/@fs/` の経路が 403 か 404 になる
+  ことを確かめた（`runWorkerFirst` が true でも false でも）
+  - lily のプラグイン（`lilyAssets()`）に除外を持たせる案も試したが、上の理由で要らない。
+    Vite は利用側が `deny` を書くと既定の一覧をまるごと置き換えるので、足すなら既定を
+    写すことになり、写した一覧は Vite が既定を増やした日に取り残される
 
 - **D1 と R2 には名前を書かない**（`bindings.d1()`、`bindings.r2()`）。cf が最初のデプロイで
   `<Worker の名前>-db` と `<Worker の名前>-media` を作る。`init` が埋めるのも Worker の名前

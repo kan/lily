@@ -42,7 +42,8 @@ already has.
      had them.
 4. **Replace `vite.config.mts` with the template's
    [`vite.config.ts`](../template/vite.config.ts).** It runs `lilyAssets()`, which takes over
-   from `lily-assets`, and keeps `.dev.vars` out of the dev server (`server.fs.deny`).
+   from `lily-assets`. The dev server does not serve `.dev.vars`: `@cloudflare/vite-plugin`
+   keeps it out on its own.
 5. **Bring the rest in line with the template**, then delete `wrangler.jsonc`, `dist/` and
    `worker-configuration.d.ts`, and `npm uninstall wrangler`.
    - `package.json`: the `scripts` (`dev`, `build`, `deploy`, `typecheck`). `deploy:first`,
