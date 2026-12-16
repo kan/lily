@@ -9,6 +9,8 @@ Versions up to 0.5.2 are listed on the
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-16
+
 ### Added
 
 - **lily applies its own D1 migrations.** On the first request each Worker isolate serves
@@ -193,6 +195,7 @@ Versions up to 0.5.2 are listed on the
   tags the release and publishes it to npm. The GitHub release notes are now
   this file's section for the version instead of a list of commits.
 
+[0.10.0]: https://github.com/kan/lily/releases/tag/v0.10.0
 [0.9.0]: https://github.com/kan/lily/releases/tag/v0.9.0
 [0.8.0]: https://github.com/kan/lily/releases/tag/v0.8.0
 [0.7.1]: https://github.com/kan/lily/releases/tag/v0.7.1
