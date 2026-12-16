@@ -150,8 +150,7 @@ PR と main への push で、`verify-lockfile.yml` が lockfile と `uses:` の
 
 ## PR 運用
 
-**変更はブランチを切って PR にし、マージして main に入れる**（tagpr へ移った
-2026-11 から。それまでは main へ直接 push していた）。**main へ直接 push しない。**
+**変更はブランチを切って PR にし、マージして main に入れる。** **main へ直接 push しない。**
 ruleset `protect-main` が PR と required check を強制する（「リポジトリの設定」）ので、
 直接 push は拒まれる。
 
@@ -170,7 +169,7 @@ ruleset `protect-main` が PR と required check を強制する（「リポジ�
 
 ## リリース手順
 
-**リリースは tagpr のリリース PR をマージして始める**（0.5.2 の次の版から）。
+**リリースは tagpr のリリース PR をマージして始める。**
 版上げ（`package.json` / `package-lock.json`）、`CHANGELOG.md` の見出し、タグは
 リリース PR とワークフローが行う。**`npm version` を手で回さない。タグも手で
 打たない**（打ち直すときを除く。下の「やり直し」）。
