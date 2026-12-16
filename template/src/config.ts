@@ -12,9 +12,10 @@ import { defaultTheme } from '@kanf/lily/theme';
 const PASSWORD_SECRET = 'ADMIN_PASSWORD';
 
 /**
- * The Worker's secrets. **They are not in `wrangler.jsonc`**, which is the whole point
- * of a secret, so `wrangler types` does not know about them until you have a `.dev.vars`.
- * Declaring the shape here keeps the types honest either way.
+ * The Worker's secrets, **each of which may be missing.** `cloudflare.config.ts` declares
+ * the Bluesky pair only for `npm run dev`, and nothing guarantees a secret is set locally,
+ * so the types from `cf workers types` do not tell the whole story. Declaring the shape
+ * here keeps them honest either way.
  */
 type Secrets = {
   readonly ADMIN_PASSWORD?: string;

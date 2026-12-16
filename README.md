@@ -30,7 +30,7 @@ npx @kanf/lily init
 whether it lives at the root or under a path — and writes a directory with those answers
 already in `src/config.ts`. It also offers to pick the admin password there and then, so the
 length rule is something you hear before you type rather than after you deploy. From there it
-is `npm run dev` locally and `npm run deploy:first` to Cloudflare.
+is `npm run dev` locally and `npm run deploy` to Cloudflare.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/kan/lily/tree/main/template)
 
@@ -99,21 +99,23 @@ post URI. The link card carries your site's name through
 ## Requirements
 
 **A Cloudflare account, and nothing created inside it beforehand.** The D1 database and the R2
-bucket come from the bindings (`DB`, `MEDIA`) on the first deploy, and no resource ID ever
-goes in the repository. An `IMAGES` binding is optional, and so is a second R2 bucket for the
+bucket come from the bindings (`DB`, `MEDIA`) on the first deploy, named after the Worker, and
+no resource name or ID ever goes in the repository. lily applies its own migrations, so there
+is no step for the schema either. An `IMAGES` binding is optional, and so is a second R2 bucket for the
 daily backup. Node 24 is what lily is built and tested on.
 
 ## The directory you end up with
 
-Six files. **Everything about your blog is in one of them**, and none of them is generated
+Seven files. **Everything about your blog is in one of them**, and none of them is generated
 code you are expected to leave alone.
 
 ```
-src/config.ts        the whole blog: name, URL, language, theme, auth, Bluesky
-src/index.ts         the Worker entry. Two lines, until you add backups
-wrangler.jsonc       the bindings (DB, MEDIA, ASSETS) and the assets directory
-package.json         the commands below
-.dev.vars.example    the secrets this blog takes, and what the deploy screen asks for
+src/config.ts         the whole blog: name, URL, language, theme, auth, Bluesky
+src/index.ts          the Worker entry. Two lines, until you add backups
+cloudflare.config.ts  the Worker's name, the bindings (DB, MEDIA, ASSETS) and its secrets
+vite.config.ts        the build; lilyAssets() serves public/ and the admin UI
+package.json          the commands below
+.dev.vars.example     the secrets this blog takes, and what the deploy screen asks for
 tsconfig.json
 ```
 
@@ -149,15 +151,14 @@ The full file, comments and all, is
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Builds the assets, applies the migrations to a local D1, serves on `localhost:8787` |
-| `npm run deploy:first` | The first deploy: creates the D1 database and the R2 bucket, then migrates |
-| `npm run deploy` | Every deploy after that: migrates, *then* deploys, so new code never meets an old schema |
-| `npm run db:migrate` | Applies lily's migrations to the remote D1 by itself |
-| `npm run typecheck` | `wrangler types` and `tsc` |
+| `npm run dev` | Vite's dev server on `localhost:5173`, with a local D1 and R2 |
+| `npm run build` | Builds the Worker and its assets into `.cloudflare/output` |
+| `npm run deploy` | Builds and deploys. The first one creates the D1 database and the R2 bucket, and takes `-- --secrets-file .dev.vars` for the admin password |
+| `npm run typecheck` | `cf workers types` and `tsc` |
 
 Writing happens in the admin UI at `/admin/`, so **a post is never a commit**. Locally it
 opens without a password (lily falls back to the `localhostOnly` adapter); in production it
-takes `npx wrangler secret put ADMIN_PASSWORD`, 12 characters or more.
+takes `ADMIN_PASSWORD`, 12 characters or more.
 
 ## The rest
 
@@ -170,6 +171,7 @@ takes `npx wrangler secret put ADMIN_PASSWORD`, 12 characters or more.
 | [Images](./docs/images.md) | R2 as the original, Cloudflare Images as an optional layer, and the caching that follows from it |
 | [Import, export and backups](./docs/portable.md) | The archive format, the frontmatter contract, how an import behaves, and the daily copy to a second bucket |
 | [Adding lily to an existing Worker](./docs/existing-worker.md) | The bindings, the assets rule and the build command, for a project that already exists |
+| [Moving to Vite and cf](./docs/moving-to-vite.md) | For a blog made from the earlier template (`wrangler.jsonc`), which keeps working as it is |
 
 Three more that are not about using it: [`DESIGN.md`](./DESIGN.md) for why lily is built this
 way — the design record, in Japanese, and deeper than any page here;

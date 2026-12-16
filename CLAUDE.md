@@ -280,8 +280,8 @@ ruleset `protect-main` が PR と required check を強制する（「リポジ�
    - **template の lily を上げる Dependabot の PR がマージされたことを確かめる**（issue #42）。
      `dependabot.yml` の `/template` の項が、平日の 9 時（日本時間）に `@kanf/lily` の
      新しい版を見て、範囲と lock を上げる PR を作る。**`ci.yml` の `automerge-template` の
-     ジョブが、`test` と `template-lock`（雛形をその lock のまま `npm ci` して build、
-     typecheck、`wrangler deploy --dry-run`）と required check が通ったら squash で
+     ジョブが、`test` と `template-lock`（雛形をその lock のまま `npm ci` して
+     typecheck、`cf deploy --dry-run`）と required check が通ったら squash で
      マージする。** リリース PR に入れられないのは、準備の時点ではその版が npm に
      無いため。
      CHANGELOG には書かない（GITHUB_TOKEN でのマージなので、main への push の run は
@@ -429,15 +429,22 @@ ruleset `protect-main` が PR と required check を強制する（「リポジ�
 - **`src/index.ts` が境界。** ここに載っていないものは利用側から読まれない前提で動かせる。
   載っているものを変えるときは、利用側のことを考える
 - **利用側に写させない。** 管理画面の場所も、ビルドできているかの判定も、`dist/lib` の
-  鮮度も lily の都合なので、`bin/lily-assets.mjs`（パッケージに入る）が持つ。
-  利用側の `package.json` に書くのは `"build": "lily-assets dist public"` だけ
+  鮮度も lily の都合なので、`bin/assets.mjs`（パッケージに入る）が持つ。
+  利用側が書くのは、Vite の構成なら `vite.config.ts` の `lilyAssets()`、wrangler の
+  構成なら `package.json` の `"build": "lily-assets dist public"` だけ
 - **`template/` は利用側の最小構成**で、**パッケージにも入る**（`npx @kanf/lily init`
-  がここから書き出すため。ロックだけ `files` の否定パターンで外してある）。lily を
-  直したら、ここがまだ通るかを見る。確かめ方は `npm pack` → 別のディレクトリで
-  `npm install <tgz>` → `npm run build && npm run typecheck && npx wrangler deploy --dry-run`
+  がここから書き出すため。ロックだけ `files` の否定パターンで外してある）。Vite と cf
+  （`cloudflare.config.ts`）で組む（issue #95）。lily を直したら、ここがまだ通るかを見る。
+  確かめ方は `npm pack` → 別のディレクトリで `npm install <tgz>` →
+  `npm run typecheck && npx cf deploy --dry-run`
   - **init が埋める場所は `bin/lily.mjs` が名指ししている**（`replaceOnce`）。
-    雛形の `config.ts` / `wrangler.jsonc` / `package.json` のその行を触ったら、
+    雛形の `config.ts` / `cloudflare.config.ts` / `package.json` のその行を触ったら、
     あちらも直す。見つからなければ落ちるので、黙って既定値のまま出ることはない
+  - **雛形の D1 と R2 に名前を書かない。** cf は同じ名前のものがアカウントにあると
+    それに結び付けるので、ボタンで作った 2 つ目のブログが 1 つ目と共有してしまう
+  - **雛形で `bindings.secret()` と宣言した secret は、毎回のデプロイで必須になる。**
+    cf は無い secret のまま Worker を作らない。任意の Bluesky の 2 つは development
+    でだけ宣言している（宣言しなくても、デプロイは Worker の secret を残す）
   - **`npx lily init` は使えない。** npm に別人の `lily` がいる。案内するのは
     `npx @kanf/lily init`（npx はスコープを外した名前と同じ bin を選ぶ）
   - **Deploy to Cloudflare のボタンが指しているのはここ**
@@ -453,11 +460,13 @@ ruleset `protect-main` が PR と required check を強制する（「リポジ�
   - **template に依存を足したら、`dependabot.yml` の `/template` の `ignore` にも足す。**
     version update を受けるのは `@kanf/lily` だけにしてある。`allow` で絞ると security
     update まで止まるので、`update-types` 付きの `ignore` で止めている
-- **`migrations/` がスキーマの正。** 利用側は `node_modules/@kanf/lily/migrations` を
-  `migrations_dir` で直接指す。リリースに入った migration は他人が本番の D1 に流すものに
-  なるので、**追加のみで書く。** 利用側のデプロイは「マイグレーションが先、`wrangler deploy`
-  が後」なので、列や表を落とすと古いコードが新しいスキーマに当たる時間ができる
-  （落とすときは 2 回のリリースに分ける）
+- **`migrations/` がスキーマの正。** wrangler の構成の利用側は
+  `node_modules/@kanf/lily/migrations` を `migrations_dir` で直接指し、雛形（Vite と cf）では
+  Worker が自分で当てる（`src/core/db/migrate.ts`）。リリースに入った migration は他人が
+  本番の D1 に流すものになるので、**追加のみで書く。** wrangler の構成のデプロイは
+  「マイグレーションが先、`wrangler deploy` が後」、雛形では「新しいコードが最初の要求で
+  当てる」なので、列や表を落とすと、どちらでも古いコードと新しいスキーマが食い違う時間が
+  できる（落とすときは 2 回のリリースに分ける）
 - **文言の置き場は 3 つだけ。** 標準テーマは `src/theme/text.ts`、ログイン画面は
   `src/core/auth/login-page.ts`、管理画面は `src/admin/i18n.ts`。**言語の決め方は
   `src/core/locale.ts` が 1 箇所で持つ**（公開側は設定、管理画面はブラウザ + 手動切替）。
@@ -465,7 +474,8 @@ ruleset `protect-main` が PR と required check を強制する（「リポジ�
 - **route 名の正は `src/core/routes/fixed.ts`。** ルータ・URL 生成・予約語の 3 者が
   ここを見る。手で並べ直さない
 - `wrangler.jsonc` に `rules` を足すときは `fallthrough` を付ける（付けないと既定ルールが全部消える）。
-  今は lily にも雛形にも `rules` は無い（標準テーマの CSS は `style.ts`）
+  今は lily の `wrangler.jsonc` に `rules` は無い（標準テーマの CSS は `style.ts`。雛形は
+  `wrangler.jsonc` を持たない）
 - `wrangler r2 object` 系はローカルの模擬ストレージが既定。本物を見るには `--remote`
 
 ## 外せない 3 点

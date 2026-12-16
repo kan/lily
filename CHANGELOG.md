@@ -9,6 +9,25 @@ Versions up to 0.5.2 are listed on the
 
 ## [Unreleased]
 
+### Changed
+
+- **The template, and what `npx @kanf/lily init` writes, are now built with Vite and `cf`**
+  ([#95](https://github.com/kan/lily/issues/95)). `wrangler.jsonc` gives way to
+  `cloudflare.config.ts` and `vite.config.ts` (with `lilyAssets()`), and wrangler leaves the
+  dependencies. **A blog made from the earlier template keeps working as it is**; to move it,
+  see [Moving a blog to Vite and cf](docs/moving-to-vite.md).
+  - **The D1 database and the R2 bucket carry no name.** The first deploy creates
+    `<Worker name>-db` and `<Worker name>-media`, so a second blog made with the Deploy to
+    Cloudflare button in the same account no longer shares the first one's data.
+  - **There is no migration step.** lily applies its own migrations (0.10.0), so
+    `deploy:first`, `db:migrate` and `db:migrate:local` are gone. `npm run deploy` is
+    `cf deploy`, and `npm run dev` serves on `localhost:5173`.
+  - **`ADMIN_PASSWORD` is declared in `cloudflare.config.ts`, so cf will not create the
+    Worker without it.** The button asks for it; from your machine the first deploy is
+    `npm run deploy -- --secrets-file .dev.vars`. The Bluesky pair is declared for
+    `npm run dev` only, so deploys do not require it: set it on the Worker with
+    `npx cf workers secrets update`.
+
 ## [0.10.0] - 2026-12-16
 
 ### Added

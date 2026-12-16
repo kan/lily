@@ -34,8 +34,13 @@ auth: (env) =>
 ```
 
 ```bash
-npx wrangler secret put ADMIN_PASSWORD
+npx cf workers secrets update ADMIN_PASSWORD   # or: npx wrangler secret put ADMIN_PASSWORD
 ```
+
+The template declares it (`ADMIN_PASSWORD: bindings.secret()` in `cloudflare.config.ts`), so
+cf will not create the Worker without it: the first deploy takes it from a file
+(`npm run deploy -- --secrets-file .dev.vars`), and the Deploy to Cloudflare button asks for
+it.
 
 - **No password hash in D1.** The Workers free plan gives a request 10ms of CPU, and the
   OWASP-recommended 600,000 PBKDF2 iterations do not fit. That leaves "the standard setup
