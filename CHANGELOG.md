@@ -9,6 +9,31 @@ Versions up to 0.5.2 are listed on the
 
 ## [Unreleased]
 
+### Added
+
+- **lily applies its own D1 migrations.** On the first request each Worker isolate serves
+  (and at the start of `runBackup`), lily applies the migrations that have not been applied
+  yet, before anything else runs. This prepares for a template built on Vite and `cf`
+  ([#95](https://github.com/kan/lily/issues/95)), where nothing else can apply them: that
+  template names no D1 database, `cf d1 migrations apply` takes only a database ID, and the
+  Deploy to Cloudflare button does not run `npm run deploy`.
+  - **It records them in `d1_migrations`, the same table `wrangler d1 migrations apply`
+    uses.** A blog that already applies them with wrangler (`npm run deploy` in the current
+    template) has nothing left to apply, so nothing changes for it, and you can keep
+    running the command.
+  - **lily reads only `d1_migrations`.** If your wrangler config sets `migrations_table`,
+    lily finds none of its migrations recorded, tries `0001_init.sql` again and fails on
+    every request (logged as below). Requests are still served.
+  - If applying fails, lily logs `lily: failed to apply D1 migrations` and serves the
+    request anyway; it tries again 30 seconds later. Requests that need the new schema fail
+    until then.
+- **A Vite plugin that serves lily's admin UI: `lilyAssets()` from `@kanf/lily/vite`.**
+  It merges your `public/` and the admin UI into one directory and makes that Vite's
+  `publicDir`, in `vite dev` and in `vite build` (and `cf build`, which the Deploy to
+  Cloudflare button runs instead of `npm run build`). With Vite, use it in place of
+  running `lily-assets` in your `build` script. See
+  [Adding lily to a Worker you already have](docs/existing-worker.md).
+
 ## [0.9.0] - 2026-12-15
 
 ### Added

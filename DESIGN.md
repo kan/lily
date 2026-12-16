@@ -121,6 +121,36 @@ lily のソースは相対 import に `.ts` を付ける（250 箇所近い）�
 **`scripts/check-fresh.mjs` が働くのはそのときだけ。** npm から入れた木には
 `scripts/` と `src/` のどちらも入らないので、比べる相手がいない。
 
+### Vite と cf の構成への備え（issue #95）
+
+雛形を wrangler（`wrangler.jsonc`）から Vite と cf（`cloudflare.config.ts`）へ移すのに、
+先にパッケージの側で 2 つを用意した。どちらも kan/wema-kake#148 が先に踏んだもの。
+
+- **D1 のマイグレーションを Worker が自分で当てる**（`core/db/migrate.ts`）。cf の雛形は
+  D1 の名前と ID のどちらも書かない（名前を書くと、同じアカウントにボタンで作った 2 つ目の
+  ブログが 1 つ目の D1 に結び付く）。`cf d1 migrations apply` は ID しか受けず、
+  `migrations_dir` も `cloudflare.config.ts` に書けず、cf の repo のボタンは
+  `package.json` の `deploy` を呼ばない。CLI で当てる経路が 1 つも残らない
+  - 記録は wrangler と同じ `d1_migrations`。wrangler で当てている deployment
+    （fushihara.net、前の雛形）には、当てる分が残らない
+  - 当てるのは `createLily` の最初のミドルウェアと `runBackup` の頭。cron は fetch を
+    通らないので、要求より先に cron が走ると古いスキーマを読む
+  - **失敗しても要求は止めない**（ログに残し、30 秒空けて当て直す）。管理画面の
+    アセットや favicon は D1 を使わない
+  - `migrations/` が正であることは変わらない。`src/core/db/d1-migrations.ts` は
+    そこから書き出す生成物で、ビルドからは書き出さない（CI はビルドの後にテストを
+    回すので、ビルドで書き出すと書き出し忘れを落とすテストが必ず通る）
+- **管理画面を Vite のプラグインで配る**（`@kanf/lily/vite` の `lilyAssets()`）。
+  cf の repo のボタンと Workers Builds は `npx cf build` を直接実行し、`package.json` の
+  `build` を呼ばない。`build` で `lily-assets` を回す形のままだと、ボタンの経路で
+  管理画面が配られない。ボタンの画面でビルドのコマンドを書き換えてもらう案は、
+  利用者の手順が増え、入れ違いが起きやすいので採らなかった
+  - wema-kake は `publicDir` で `node_modules` の中の画面を直接指した。lily は
+    利用者の `public/` と合わせる必要があり、`publicDir` は 1 つしか持てないので、
+    プラグインが `node_modules/.lily/public` に合わせてそこを `publicDir` にする
+  - 合わせる処理は `lily-assets` と共有する（`bin/assets.mjs`）。`lily-assets` は
+    wrangler の構成のために残す
+
 ## 描画（`core/render/`）
 
 ```
