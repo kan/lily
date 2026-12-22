@@ -13,13 +13,18 @@ updates:
       timezone: Asia/Tokyo
     open-pull-requests-limit: 5
     ignore:
-      # TypeScript 7.0 はネイティブ (Go) 実装で typescript/lib/tsc を公開しない
-      # ため、それを require する vue-tsc (Volar) が起動できず、typecheck が
-      # ERR_PACKAGE_PATH_NOT_EXPORTED で落ちる。Volar が使えるプログラマティック
-      # API は TS 7.1 で安定予定なので、7.0.x だけを無視して 7.1 の PR は
-      # 受け取る (可否は CI が判定する)。
+      # TypeScript 7 はネイティブ (Go) 実装で typescript/lib/tsc を公開しない
+      # ため、それを require する vue-tsc が ERR_PACKAGE_PATH_NOT_EXPORTED で
+      # 落ちる。7.1 からは vue-tsc の代わりに `tsc --runExternalCode` と
+      # @vue/content-mapper で .vue を検査するが、まだ alpha しか無い
+      # (vuejs/language-tools#6170)。安定版が出たら移る。
+      # それとは別に、typescript-eslint の peer が typescript <6.1.0 なので、
+      # `typescript` を 7 にすると npm ci が ERESOLVE で落ちる。peer が広がる前に
+      # 型検査だけ移すなら、typescript は 6 のまま、7.1 を @typescript/native の
+      # 別名で並べて入れる。
+      # 7.2 の PR は受け取る (そのときに上の 2 つを見直す)。
       - dependency-name: typescript
-        versions: ['7.0.x']
+        versions: ['7.0.x', '7.1.x']
       # vitest 5 は @cloudflare/vitest-plugin の peer (vitest@^4.1.0) と衝突し、
       # npm ci が ERESOLVE で落ちる。テストは plugin の workerd プールで動いて
       # いるので、plugin を捨てて vitest だけ上げる選択肢は無い。

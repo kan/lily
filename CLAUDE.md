@@ -90,9 +90,10 @@ template だけ。**フォーマッタは入れていない**ので、整形の�
 
 理由は `.github/dependabot.yml` にある。**上げようとしない。**
 
-- **typescript は 7.0.x を入れない。** TS 7.0 はネイティブ（Go）実装で
-  `typescript/lib/tsc` を公開せず、それを require する `vue-tsc`（Volar）が
-  `ERR_PACKAGE_PATH_NOT_EXPORTED` で落ちる。7.1 の PR は受け取る（可否は CI が判定する）
+- **typescript は 7.0.x と 7.1.x を入れない。** `vue-tsc` は TS 7 で動かず
+  （`ERR_PACKAGE_PATH_NOT_EXPORTED`）、代わりの `@vue/content-mapper` はまだ alpha
+  （安定版を待つ）。`typescript-eslint` の peer（`typescript <6.1.0`）とも衝突して
+  `npm ci` が ERESOLVE で落ちる。7.2 の PR は受け取り、そのときに両方の対応状況を見直す
 - **vitest は 5.x を入れない。** `@cloudflare/vitest-plugin` の peer（`vitest@^4.1.0`）と
   衝突して `npm ci` が ERESOLVE で落ちる。テストはあのプールで動いているので、
   plugin を捨てる選択肢は無い
