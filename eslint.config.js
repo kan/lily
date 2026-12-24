@@ -35,6 +35,8 @@ export default defineConfig(
     // cf と Vite の作業場所（ビルドの出力、ローカルの D1、`cf workers types` の型）。
     // `template/` の `npm run typecheck` や `npm run dev` が作る（git 管理外）
     '**/.cloudflare/**',
+    // kan/tagpr-scripts の git subtree。ここでは編集しないので、指摘が出ても直せない
+    'scripts/tagpr/**',
   ]),
 
   // ビルドと開発の道具。Node で走る素の JS。
