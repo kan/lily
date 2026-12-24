@@ -242,12 +242,11 @@ ruleset `protect-main` が PR と required check を強制する（「リポジ�
 
    マージの push で走る tagpr の run がマージコミットにタグを打ち（annotated に
    打ち直す）、同じ run が `publish.yml` をそのタグで起動する。**タグが打たれるまで main へ
-   何もマージしない。** tagpr の run は前の run が終わるまで待ち、待っている run は
-   新しい push の run に置き換えられる（cancelled になる）。置き換えられたマージの run は、
-   次の run が再実行してタグを打たせる（`scripts/tagpr/README.md` の「A missed tag is made
-   by re-running the run of its merge」）。それでもタグが無いとき（tagpr の run が
-   「already has `## [X.Y.Z]`」で赤になる）だけ、マージコミットの run を
-   `gh run rerun <run-id>` で手で再実行する。タグが打たれていない間は、版だけ上がった
+   何もマージしない。** 後の push の run が先に走ると「already has `## [X.Y.Z]`」で
+   赤になるが、待っているマージの run がタグを打つので、赤い run は再実行しなくてよい。
+   **マージコミットの run が落ちたか（原因を直してから）、手で取り消されたときは、
+   `gh run rerun <run-id>` で手で再実行する**（自動では再実行されない）。
+   タグが打たれていない間は、版だけ上がった
    リリース PR が draft で残ることがある。**draft を手で外さず、マージもしない。**
    その PR がどう片付くかは `scripts/tagpr/README.md` の「The tagpr workflow」。
 
