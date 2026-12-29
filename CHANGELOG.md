@@ -9,6 +9,18 @@ Versions up to 0.5.2 are listed on the
 
 ## [Unreleased]
 
+### Security
+
+- lily now requires hono 5.0.5 or later. Before this release, a blog could keep an older
+  hono from its own lockfile even after upgrading lily. hono 5.0.5 fixes two issues in
+  features that lily uses:
+  - [GHSA-mw99-gmf7-9h45](https://github.com/honojs/hono/security/advisories/GHSA-mw99-gmf7-9h45):
+    a `HEAD` request for an attachment (`<mount>/media/…`) opened the file in R2 and never
+    cancelled the stream. Anyone can send that request.
+  - [GHSA-fp85-3h2p-83r3](https://github.com/honojs/hono/security/advisories/GHSA-fp85-3h2p-83r3):
+    with hono 5.0.3 or 5.0.4, a crafted `Content-Type` header could keep the admin API busy
+    for seconds. lily checks the sign-in first, so only a signed-in user could do this.
+
 ## [0.11.0] - 2026-12-16
 
 ### Changed
