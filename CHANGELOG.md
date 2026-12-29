@@ -9,6 +9,8 @@ Versions up to 0.5.2 are listed on the
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-29
+
 ### Security
 
 - lily now requires hono 5.0.5 or later. Before this release, a blog could keep an older
@@ -228,6 +230,7 @@ Versions up to 0.5.2 are listed on the
   tags the release and publishes it to npm. The GitHub release notes are now
   this file's section for the version instead of a list of commits.
 
+[0.11.1]: https://github.com/kan/lily/releases/tag/v0.11.1
 [0.11.0]: https://github.com/kan/lily/releases/tag/v0.11.0
 [0.10.0]: https://github.com/kan/lily/releases/tag/v0.10.0
 [0.9.0]: https://github.com/kan/lily/releases/tag/v0.9.0
